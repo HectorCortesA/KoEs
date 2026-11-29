@@ -1,4 +1,3 @@
-
 package com.hector.koes.components.navbar
 
 import androidx.compose.animation.AnimatedVisibility
@@ -9,6 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,6 +22,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -30,11 +35,15 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import coil3.compose.AsyncImage
 import com.hector.koes.resources.Res
 import com.hector.koes.ui.theme.*
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.PI
 import kotlin.math.hypot
 
 private val GlassBorder: Brush
@@ -46,49 +55,180 @@ private val GlassBorder: Brush
     )
 
 @Composable
+private fun buttonBorder(alpha: Float): BorderStroke? {
+    if (alpha <= 0f) return null
+    return BorderStroke(
+        1.dp,
+        Brush.verticalGradient(
+            listOf(
+                GlassBorderColorStart.copy(alpha = GlassBorderColorStart.alpha * alpha),
+                GlassBorderColorEnd.copy(alpha = GlassBorderColorEnd.alpha * alpha)
+            )
+        )
+    )
+}
+
+/**
+ * El scroll hacia arriba compacta la barra.
+ * El regreso lento conserva la píldora; un fling hacia abajo la expande.
+ */
+@Stable
+class NavbarScrollState internal constructor(
+    private val collapseDistancePx: Float,
+    private val expandVelocityPx: Float
+) {
+    var progress by mutableFloatStateOf(0f)
+        private set
+
+    val connection = object : NestedScrollConnection {
+        override fun onPreScroll(
+            available: Offset,
+            source: NestedScrollSource
+        ): Offset {
+            // Contar cada desplazamiento una sola vez y únicamente
+            // si procede del usuario, no de la inercia del scroll.
+            if (source == NestedScrollSource.UserInput && available.y < 0f) {
+                progress = (
+                        progress - available.y / collapseDistancePx
+                        ).coerceIn(0f, 1f)
+            }
+
+            // No consumir scroll: la pantalla se desplaza normalmente.
+            return Offset.Zero
+        }
+
+        override suspend fun onPreFling(
+            available: Velocity
+        ): Velocity {
+            // Solo un gesto rápido hacia abajo deshace la píldora.
+            if (available.y >= expandVelocityPx) {
+                progress = 0f
+            }
+            return Velocity.Zero
+        }
+    }
+
+    fun reset() {
+        progress = 0f
+    }
+}
+
+@Composable
+fun rememberNavbarScrollState(
+    collapseDistance: Dp = 100.dp,
+    expandVelocity: Dp = 1200.dp
+): NavbarScrollState {
+    val density = LocalDensity.current
+    val distancePx = with(density) {
+        collapseDistance.toPx().coerceAtLeast(1f)
+    }
+    // Umbral expresado en dp/s y convertido a px/s.
+    val velocityPx = with(density) {
+        expandVelocity.toPx().coerceAtLeast(1f)
+    }
+
+    return remember(distancePx, velocityPx) {
+        NavbarScrollState(distancePx, velocityPx)
+    }
+}
+
+@Composable
 fun Navbar(
     modifier: Modifier = Modifier,
     onNavigate: (String) -> Unit = {},
     onHoldChange: (Boolean) -> Unit = {},
-    activeOption: String = "dictionary"
+    activeOption: String = "dictionary",
+    scrollProgress: Float = 0f,
+    hazeState: HazeState? = null
 ) {
-    Row(
-        modifier = modifier.safeContentPadding(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        DictionaryWaterButton(
-            activeOption = activeOption,
-            onNavigate = onNavigate,
-            onHoldChange = onHoldChange
+    // Suavizar la transición sin modificar la lógica del scroll.
+    val progress by animateFloatAsState(
+        targetValue = scrollProgress.coerceIn(0f, 1f),
+        animationSpec = tween(180),
+        label = "NavbarMorph"
+    )
+    val buttonSize = 50.dp - 6.dp * progress
+    val iconSize = 26.dp - 3.dp * progress
+    val individualBorder = 1f - progress
+    val shadowElevation = 12.dp * progress
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val glassStyle = remember(surfaceColor, progress) {
+        HazeStyle(
+            backgroundColor = surfaceColor.copy(alpha = .15f),
+            tints = listOf(HazeTint(surfaceColor.copy(alpha = 0.30f))),
+            blurRadius = 7.dp * progress, // Valor provisional conservado.
+            noiseFactor = 0.02f
         )
-
-        NavButton(
-            iconUri = "files/hg.svg",
-            onClick = { onNavigate("hangul") }
+    }
+    val capsuleBorder = Brush.verticalGradient(
+        listOf(
+            GlassBorderColorStart.copy(alpha = GlassBorderColorStart.alpha * progress),
+            GlassBorderColorEnd.copy(alpha = GlassBorderColorEnd.alpha * progress)
         )
+    )
 
-        NavButton(
-            iconUri = "files/favorite.svg",
-            onClick = { onNavigate("favorite") }
-        )
+    // El Box exterior puede ocupar todo el ancho; el interior solo mide la barra.
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        // No recortar este Box: la gota y las partículas salen de sus límites.
+        Box(contentAlignment = Alignment.Center) {
+            if (progress > 0f) {
+                val glassModifier = if (hazeState != null) {
+                    Modifier
+                        .background(surfaceColor.copy(alpha = 0.85f * progress))
+                        .hazeEffect(state = hazeState, style = glassStyle) {
+                            alpha = 0.15f * progress
+                        }
+                } else {
+                    // Fallback visual para Preview o pantallas sin hazeSource.
+                    Modifier.background(surfaceColor.copy(alpha = 0.85f * progress))
+                }
+                // Sombra y glass en el fondo, sin recortar los botones ni partículas.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .shadow(
+                            elevation = shadowElevation,
+                            shape = CircleShape,
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = 0.18f * progress),
+                            spotColor = Color.Black.copy(alpha = 0.30f * progress)
+                        )
+                        .clip(CircleShape)
+                        .then(glassModifier)
+                        .border(1.dp, capsuleBorder, CircleShape)
+                )
+            }
 
-        NavButton(
-            iconUri = "files/home.svg",
-            onClick = { onNavigate("home") }
-        )
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = 6.dp * progress,
+                    vertical = 2.dp * progress
+                ),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DictionaryWaterButton(
+                    activeOption = activeOption,
+                    onNavigate = onNavigate,
+                    onHoldChange = onHoldChange,
+                    buttonSize = buttonSize,
+                    iconSize = iconSize,
+                    borderAlpha = individualBorder
+                )
 
-        NavButton(
-            iconUri = "files/score.svg",
-            onClick = { onNavigate("score") }
-        )
-
-        Spacer(modifier = Modifier.width(26.dp))
-
-        NavButton(
-            iconUri = "files/setting.svg",
-            onClick = { onNavigate("settings") }
-        )
+                NavButton(iconUri = "files/hg.svg", buttonSize = buttonSize,
+                    iconSize = iconSize, borderAlpha = individualBorder) { onNavigate("hangul") }
+                NavButton(iconUri = "files/favorite.svg", buttonSize = buttonSize,
+                    iconSize = iconSize, borderAlpha = individualBorder) { onNavigate("favorite") }
+                NavButton(iconUri = "files/home.svg", buttonSize = buttonSize,
+                    iconSize = iconSize, borderAlpha = individualBorder) { onNavigate("home") }
+                NavButton(iconUri = "files/score.svg", buttonSize = buttonSize,
+                    iconSize = iconSize, borderAlpha = individualBorder) { onNavigate("score") }
+                Spacer(Modifier.width(26.dp * (1f - progress)))
+                NavButton(iconUri = "files/setting.svg", buttonSize = buttonSize,
+                    iconSize = iconSize, borderAlpha = individualBorder) { onNavigate("settings") }
+            }
+        }
     }
 }
 
@@ -96,7 +236,10 @@ fun Navbar(
 fun DictionaryWaterButton(
     activeOption: String = "dictionary",
     onNavigate: (String) -> Unit,
-    onHoldChange: (Boolean) -> Unit = {}
+    onHoldChange: (Boolean) -> Unit = {},
+    buttonSize: Dp = 50.dp,
+    iconSize: Dp = 26.dp,
+    borderAlpha: Float = 1f
 ) {
     var expanded by remember {
         mutableStateOf(false)
@@ -141,9 +284,9 @@ fun DictionaryWaterButton(
     val density = LocalDensity.current
     val configuration = LocalViewConfiguration.current
 
-    val buttonPx = with(density) { 50.dp.toPx() }
-    val optionCenterPx = with(density) { 89.dp.toPx() }
-    val optionRadiusPx = with(density) { 25.dp.toPx() }
+    val buttonPx by rememberUpdatedState(with(density) { buttonSize.toPx() })
+    val optionCenterPx by rememberUpdatedState(with(density) { (64.dp + buttonSize / 2f).toPx() })
+    val optionRadiusPx by rememberUpdatedState(with(density) { (buttonSize / 2f).toPx() })
 
     val selectionProgress by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
@@ -158,7 +301,7 @@ fun DictionaryWaterButton(
     )
 
     Box(
-        modifier = Modifier.size(50.dp),
+        modifier = Modifier.size(buttonSize),
         contentAlignment = Alignment.TopCenter
     ) {
 
@@ -189,7 +332,7 @@ fun DictionaryWaterButton(
             )
         ) {
             Surface(
-                modifier = Modifier.size(50.dp),
+                modifier = Modifier.size(buttonSize),
                 shape = CircleShape,
                 color = CardDictionaryBackgroundColor.copy(
                     alpha = 0.25f + 0.75f * selectionProgress
@@ -207,7 +350,7 @@ fun DictionaryWaterButton(
                         AsyncImage(
                             model = Res.getUri(secondaryIcon),
                             contentDescription = "Opción secundaria",
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(iconSize),
                             colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onBackground)
                         )
                     }
@@ -218,12 +361,9 @@ fun DictionaryWaterButton(
         // BOTÓN PRINCIPAL
         Surface(
             modifier = Modifier
-                .size(50.dp)
+                .size(buttonSize)
                 .clip(CircleShape)
                 .pointerInput(
-                    buttonPx,
-                    optionCenterPx,
-                    optionRadiusPx,
                     configuration.longPressTimeoutMillis
                 ) {
                     awaitEachGesture {
@@ -335,10 +475,7 @@ fun DictionaryWaterButton(
             } else {
                 Color.Transparent
             },
-            border = BorderStroke(
-                width = 1.dp,
-                brush = GlassBorder
-            )
+            border = buttonBorder(if (expanded) 1f else borderAlpha)
         ) {
             Box(
                 contentAlignment = Alignment.Center
@@ -353,7 +490,7 @@ fun DictionaryWaterButton(
                         } else {
                             "Diccionario"
                         },
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(iconSize),
                         colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onBackground)
                     )
                 }
@@ -366,19 +503,19 @@ fun DictionaryWaterButton(
 fun NavButton(
     text: String? = null,
     iconUri: String? = null,
+    buttonSize: Dp = 50.dp,
+    iconSize: Dp = 26.dp,
+    borderAlpha: Float = 1f,
     onClick: () -> Unit = {}
 ) {
     Surface(
         modifier = Modifier
-            .size(50.dp)
+            .size(buttonSize)
             .clip(CircleShape)
             .clickable { onClick() },
         shape = CircleShape,
         color = Color.Transparent,
-        border = BorderStroke(
-            width = 1.dp,
-            brush = GlassBorder
-        )
+        border = buttonBorder(borderAlpha)
     ) {
         Box(
             contentAlignment = Alignment.Center
@@ -387,7 +524,7 @@ fun NavButton(
                 AsyncImage(
                     model = Res.getUri(iconUri),
                     contentDescription = null,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(iconSize),
                     colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onBackground)
                 )
             } else if (text != null) {
@@ -420,3 +557,16 @@ fun NavbarDictionaryPreview() {
 fun NavbarLearnPreview() {
     Navbar(activeOption = "oracion")
 }
+
+@Preview(showBackground = true, widthDp = 400, heightDp = 180)
+@Composable
+fun NavbarCompactPreview() {
+    Navbar(scrollProgress = 1f)
+}
+
+@Preview(showBackground = true, widthDp = 400, heightDp = 180)
+@Composable
+fun NavbarMorphPreview() {
+    Navbar(scrollProgress = 0.5f)
+}
+

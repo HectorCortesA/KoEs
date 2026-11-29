@@ -1,16 +1,18 @@
-
 package com.hector.koes
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 
 import com.hector.koes.View.CameraView
 import com.hector.koes.View.DiccionaryView
@@ -25,10 +27,15 @@ import com.hector.koes.View.ScoreView
 import com.hector.koes.View.SettingsView
 
 import com.hector.koes.components.navbar.Navbar
+import com.hector.koes.components.navbar.rememberNavbarScrollState
+
 import com.hector.koes.ui.theme.KoesTheme
 import com.hector.koes.util.PreferencesStorage
 import com.hector.koes.viewModel.UserProgressManager
 import com.hector.koes.widgets.KoesWidgetSync
+
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 @Composable
 @Preview
@@ -61,14 +68,26 @@ fun App() {
     // 3. BOTÓN PRINCIPAL DEL NAVBAR
     // ----------------------------------------
 
-    // Diccionario es la opción inicial.
-    // Cuando se selecciona Learn, cambia a "oracion".
     var activeNavbarOption by remember {
         mutableStateOf("dictionary")
     }
 
     // ----------------------------------------
-    // 4. EFECTO BLUR GLOBAL
+    // 4. ESTADO GLOBAL DEL SCROLL
+    // ----------------------------------------
+
+    val navbarScrollState = rememberNavbarScrollState(
+        collapseDistance = 100.dp
+    )
+
+    // ----------------------------------------
+    // 5. ESTADO GLOBAL DEL EFECTO GLASS
+    // ----------------------------------------
+
+    val hazeState = rememberHazeState()
+
+    // ----------------------------------------
+    // 6. EFECTO BLUR POR PULSACIÓN PROLONGADA
     // ----------------------------------------
 
     var isNavbarHolding by remember {
@@ -88,7 +107,7 @@ fun App() {
     )
 
     // ----------------------------------------
-    // 5. PANTALLAS CON NAVBAR
+    // 7. PANTALLAS CON NAVBAR
     // ----------------------------------------
 
     val showGlobalNavbar = currentScreen in setOf(
@@ -104,16 +123,22 @@ fun App() {
     )
 
     // ----------------------------------------
-    // 6. NAVEGACIÓN
+    // 8. NAVEGACIÓN
     // ----------------------------------------
 
     val navigate: (String) -> Unit = { route ->
 
-        // Desactivar blur al navegar.
         isNavbarHolding = false
 
-        // Intercambiar los botones únicamente cuando
-        // el usuario selecciona Diccionario o Learn.
+        // Recuperar la forma original al cambiar
+        // de pantalla.
+
+        if (currentScreen != route) {
+            navbarScrollState.reset()
+        }
+
+        // Intercambiar Diccionario y Learn.
+
         if (
             route == "dictionary" ||
             route == "oracion"
@@ -121,30 +146,64 @@ fun App() {
             activeNavbarOption = route
         }
 
-        // Cambiar pantalla.
         currentScreen = route
     }
 
     // ----------------------------------------
-    // 7. INTERFAZ PRINCIPAL
+    // 9. SINCRONIZACIÓN DE WIDGETS
     // ----------------------------------------
 
-    val dailyWordCounts by UserProgressManager.dailyWordCounts.collectAsState()
+    val dailyWordCounts by
+    UserProgressManager.dailyWordCounts.collectAsState()
+
     KoesWidgetSync(dailyWordCounts)
+
+    // ----------------------------------------
+    // 10. INTERFAZ PRINCIPAL
+    // ----------------------------------------
 
     KoesTheme {
 
         Box(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    MaterialTheme.colorScheme.background
+                )
         ) {
 
-            // CONTENIDO DE LA PANTALLA
-            // El blur se aplica a la vista actual,
-            // pero NO al Navbar global.
+            // --------------------------------
+            // CONTENIDO GLOBAL
+            // --------------------------------
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+
+                    // Detecta el scroll de todas
+                    // las pantallas hijas.
+
+                    .then(
+                        if (showGlobalNavbar) {
+                            Modifier.nestedScroll(
+                                navbarScrollState.connection
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+
+                    // Fuente del efecto glass.
+
+                    .hazeSource(hazeState)
+
+                    .background(
+                        MaterialTheme.colorScheme.background
+                    )
+
+                    // Blur de pulsación prolongada.
+                    // No afecta al Navbar global.
+
                     .blur(
                         radius = if (showGlobalNavbar) {
                             blurRadius
@@ -156,19 +215,23 @@ fun App() {
 
                 when (currentScreen) {
 
-                    // --------------------------------
+                    // ------------------------
                     // ONBOARDING
-                    // --------------------------------
+                    // ------------------------
 
                     "onboardingName" -> {
+
                         OnBoardingName(
                             onNext = {
-                                navigate("onboardingPreferences")
+                                navigate(
+                                    "onboardingPreferences"
+                                )
                             }
                         )
                     }
 
                     "onboardingPreferences" -> {
+
                         OnboardingPreferences(
                             onFinalize = {
                                 navigate("home")
@@ -176,119 +239,130 @@ fun App() {
                         )
                     }
 
-                    // --------------------------------
-                    // HOME
-                    // --------------------------------
+                    // ------------------------
+                    // HOME / TYPE
+                    // ------------------------
 
                     "home" -> {
+
                         Home(
                             onNavigate = navigate,
-                            showNavbar = false
+                            showNavbar = false,
+                            enableNavbarScroll = true
                         )
                     }
 
-                    // --------------------------------
+                    // ------------------------
                     // DICCIONARIO
-                    // --------------------------------
+                    // ------------------------
 
                     "dictionary" -> {
+
                         DiccionaryView(
                             onNavigate = navigate,
                             showNavbar = false
                         )
                     }
 
-                    // --------------------------------
+                    // ------------------------
                     // LEARN / ORACIONES
-                    // --------------------------------
+                    // ------------------------
 
                     "oracion" -> {
+
                         LearnView(
                             onNavigate = navigate,
-                            showNavbar = false,
-
-
+                            showNavbar = false
                         )
                     }
 
-                    // --------------------------------
+                    // ------------------------
                     // HANGUL
-                    // --------------------------------
+                    // ------------------------
 
                     "hangul" -> {
+
                         HangulView(
                             onNavigate = navigate,
                             showNavbar = false
                         )
                     }
 
-                    // --------------------------------
+                    // ------------------------
                     // SCORE
-                    // --------------------------------
+                    // ------------------------
 
                     "score" -> {
+
                         ScoreView(
                             onNavigate = navigate,
                             showNavbar = false
                         )
                     }
 
-                    // --------------------------------
+                    // ------------------------
                     // SETTINGS
-                    // --------------------------------
+                    // ------------------------
 
                     "settings" -> {
+
                         SettingsView(
                             onNavigate = navigate,
                             showNavbar = false
                         )
                     }
 
-                    // --------------------------------
+                    // ------------------------
                     // FAVORITOS
-                    // --------------------------------
+                    // ------------------------
 
                     "favorite",
                     "favorites",
                     "favoriteView" -> {
+
                         FavoriteView(
                             onNavigate = navigate,
                             showNavbar = false
                         )
                     }
 
-                    // --------------------------------
+                    // ------------------------
                     // CÁMARA
-                    // --------------------------------
+                    // ------------------------
 
                     "camera",
                     "cameraView" -> {
+
                         CameraView(
                             onNavigate = navigate,
                             onPhotoApproved = { photo ->
+
                                 capturedPhotoBytes = photo
+
                                 navigate("editCamera")
                             }
                         )
                     }
 
-                    // --------------------------------
+                    // ------------------------
                     // EDITAR FOTOGRAFÍA
-                    // --------------------------------
+                    // ------------------------
 
                     "editCamera",
                     "editCameraView" -> {
+
                         EditCameraView(
                             onNavigate = navigate,
                             photoBytes = capturedPhotoBytes
                         )
                     }
 
-                    // --------------------------------
+                    // ------------------------
                     // PANTALLA PREDETERMINADA
-                    // --------------------------------
+                    // ------------------------
 
                     else -> {
+
                         Home(
                             onNavigate = navigate
                         )
@@ -296,13 +370,9 @@ fun App() {
                 }
             }
 
-            // ----------------------------------------
-            // 8. NAVBAR GLOBAL
-            // ----------------------------------------
-
-            // Se dibuja encima del contenido.
-            // No recibe el efecto blur.
-            // Conserva el botón intercambiable.
+            // --------------------------------
+            // 11. NAVBAR GLOBAL
+            // --------------------------------
 
             if (showGlobalNavbar) {
 
@@ -311,15 +381,26 @@ fun App() {
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
-                        .padding(top = 10.dp),
+                        .padding(top = 10.dp)
+                        .zIndex(10f),
 
-                    // Botón actualmente seleccionado.
                     activeOption = activeNavbarOption,
 
-                    // Navegación.
+                    // ANIMACIÓN PROGRESIVA GLOBAL
+
+                    scrollProgress =
+                        navbarScrollState.progress,
+
+                    // GLASS GLOBAL
+
+                    hazeState = hazeState,
+
+                    // NAVEGACIÓN
+
                     onNavigate = navigate,
 
-                    // Control del blur global.
+                    // PULSACIÓN PROLONGADA
+
                     onHoldChange = { holding ->
                         isNavbarHolding = holding
                     }

@@ -1,4 +1,3 @@
-
 package com.hector.koes.View
 
 import androidx.compose.foundation.background
@@ -8,6 +7,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,13 +34,13 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -48,18 +49,21 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import com.hector.koes.backup.rememberBackupExporter
 import com.hector.koes.backup.rememberBackupImporter
 import com.hector.koes.components.Profile.ModaProfile
 import com.hector.koes.components.navbar.Navbar
+import com.hector.koes.components.navbar.rememberNavbarScrollState
 import com.hector.koes.manager.BackupManager
 import com.hector.koes.model.Profile
 import com.hector.koes.ui.theme.*
 import com.hector.koes.util.PreferencesStorage
 import com.hector.koes.viewModel.SettingsManager
 import com.hector.koes.viewModel.WritingMode
-import kotlinx.coroutines.launch
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 @Composable
 fun SettingsView(
@@ -67,7 +71,6 @@ fun SettingsView(
     showNavbar: Boolean = true
 ) {
     val viewModel = SettingsManager.instance
-    val scrollState = rememberScrollState()
 
     var profileName by remember {
         mutableStateOf(
@@ -109,163 +112,161 @@ fun SettingsView(
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val categories by viewModel.categories.collectAsState()
 
+    val navbarScrollState = rememberNavbarScrollState(
+        collapseDistance = 100.dp
+    )
+    val hazeState = rememberHazeState()
+    var isHolding by remember { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .nestedScroll(navbarScrollState.connection)
     ) {
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .blur(if (showProfileModal) 16.dp else 0.dp)
         ) {
-            if (showNavbar) {
-                Navbar(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = 10.dp),
-                    onNavigate = onNavigate
-                )
-            }
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .padding(
-                        top = 80.dp,
-                        start = 21.dp,
-                        end = 21.dp
-                    )
-                    .verticalScroll(scrollState),
+                    .hazeSource(hazeState)
+                    .background(
+                        MaterialTheme.colorScheme.background
+                    ),
+                userScrollEnabled = !isHolding,
+                contentPadding = PaddingValues(
+                    top = 76.dp,
+                    bottom = 24.dp
+                ),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Text(
-                        text = profileName,
-                        modifier = Modifier.width(220.dp),
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight(600),
-                        lineHeight = 38.sp,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    Box(
+                item {
+                    Column(
                         modifier = Modifier
-                            .width(104.dp)
-                            .height(106.dp)
-                            .clip(CircleShape)
-                            .background(
-                                color = GlassBackground,
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(horizontal = 21.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        if (profilePhotoUrl.isNotEmpty()) {
-                            AsyncImage(
-                                model = profilePhotoUrl,
-                                contentDescription = "Foto de perfil",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "IMG",
-                                fontSize = 12.sp,
-                                color = ModalDetailDropdownIconColor
+                                text = profileName,
+                                modifier = Modifier.width(220.dp),
+                                fontSize = 36.sp,
+                                fontWeight = FontWeight(600),
+                                lineHeight = 38.sp,
+                                color = MaterialTheme.colorScheme.onBackground
                             )
+
+                            Spacer(modifier = Modifier.weight(1f))
+
+                            Box(
+                                modifier = Modifier
+                                    .width(104.dp)
+                                    .height(106.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        color = GlassBackground,
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (profilePhotoUrl.isNotEmpty()) {
+                                    AsyncImage(
+                                        model = profilePhotoUrl,
+                                        contentDescription = "Foto de perfil",
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Text(
+                                        text = "IMG",
+                                        fontSize = 12.sp,
+                                        color = ModalDetailDropdownIconColor
+                                    )
+                                }
+                            }
                         }
+
+                        Spacer(modifier = Modifier.height(40.dp))
+
+                        SettingsOption(
+                            text = "Perfil",
+                            onClick = { showProfileModal = true }
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        SettingsWritingOption(
+                            palabrasActivas = writingMode == WritingMode.PALABRAS,
+                            onPalabrasChange = {
+                                if (it) {
+                                    viewModel.setWritingMode(WritingMode.PALABRAS)
+                                }
+                            },
+                            oracionesActivas = writingMode == WritingMode.ORACIONES,
+                            onOracionesChange = {
+                                if (it) {
+                                    viewModel.setWritingMode(WritingMode.ORACIONES)
+                                }
+                            },
+                            selectedCategory = selectedCategory,
+                            categories = categories,
+                            onCategorySelected = {
+                                viewModel.setCategory(it)
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(30.dp))
+
+                        SettingsOption(
+                            text = "Guardado de datos",
+                            onClick = {
+                                val profile = Profile(
+                                    nameProfile = profileName,
+                                    photoUrl = profilePhotoUrl
+                                )
+                                val json = BackupManager.exportToJson(profile)
+                                exportBackup(json, "KoEs.data")
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        SettingsOption(
+                            text = "Importar datos",
+                            onClick = {
+                                importBackup()
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(40.dp))
                     }
                 }
-
-                Spacer(modifier = Modifier.height(40.dp))
-
-                SettingsOption(
-                    text = "Perfil",
-                    onClick = { showProfileModal = true }
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                /*SettingsOption(
-                    text = "Tema"
-                )*/
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                SettingsWritingOption(
-                    palabrasActivas = writingMode == WritingMode.PALABRAS,
-                    onPalabrasChange = {
-                        if (it) {
-                            viewModel.setWritingMode(WritingMode.PALABRAS)
-                        }
-                    },
-                    oracionesActivas = writingMode == WritingMode.ORACIONES,
-                    onOracionesChange = {
-                        if (it) {
-                            viewModel.setWritingMode(WritingMode.ORACIONES)
-                        }
-                    },
-                    selectedCategory = selectedCategory,
-                    categories = categories,
-                    onCategorySelected = {
-                        viewModel.setCategory(it)
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(140.dp))
             }
+        }
 
-            Column(
+        if (showNavbar) {
+            Navbar(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(
-                        start = 21.dp,
-                        end = 21.dp,
-                        bottom = 10.dp
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
-                // ÚNICO BOTÓN CON NUEVA FUNCIONALIDAD
-                SettingsOption(
-                    text = "Guardado de datos",
-                    onClick = {
-                        val profile = Profile(
-                            nameProfile = profileName,
-                            photoUrl = profilePhotoUrl
-                        )
-
-                        val json = BackupManager.exportToJson(
-                            profile
-                        )
-
-                        exportBackup(json, "KoEs.data")
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                SettingsOption(
-                    text = "Importar datos",
-                    onClick = {
-                        importBackup()
-                    }
-                )
-            }
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp)
+                    .zIndex(10f),
+                scrollProgress = navbarScrollState.progress,
+                hazeState = hazeState,
+                activeOption = "settings",
+                onNavigate = onNavigate,
+                onHoldChange = { holding ->
+                    isHolding = holding
+                }
+            )
         }
 
         if (showProfileModal) {

@@ -79,6 +79,7 @@ kotlin {
             implementation("app.cash.sqldelight:runtime:2.3.2")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.7.1")
+            implementation("dev.chrisbanes.haze:haze:1.7.1")
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
