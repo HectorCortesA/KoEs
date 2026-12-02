@@ -88,7 +88,7 @@ fun WaterBackground(
             .fillMaxSize()
             .clipToBounds()
             .pointerInput(Unit) {
-                val spacing = 18.dp.toPx()
+                val spacing = 12.dp.toPx()
                 val lastPositions = mutableMapOf<Long, Offset>()
 
                 fun addRipple(position: Offset) {
@@ -121,7 +121,6 @@ fun WaterBackground(
                                     lastPositions[id] = position
                                 }
                             }
-                            // Do not consume: buttons and scrolling content can still react.
                         }
                     }
                 }

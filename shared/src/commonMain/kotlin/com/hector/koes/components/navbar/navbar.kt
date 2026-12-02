@@ -220,8 +220,14 @@ fun Navbar(
                     iconSize = iconSize, borderAlpha = individualBorder) { onNavigate("hangul") }
                 NavButton(iconUri = "files/favorite.svg", buttonSize = buttonSize,
                     iconSize = iconSize, borderAlpha = individualBorder) { onNavigate("favorite") }
-                NavButton(iconUri = "files/home.svg", buttonSize = buttonSize,
-                    iconSize = iconSize, borderAlpha = individualBorder) { onNavigate("home") }
+                HomeWaterButton(
+                    activeOption = activeOption,
+                    onNavigate = onNavigate,
+                    onHoldChange = onHoldChange,
+                    buttonSize = buttonSize,
+                    iconSize = iconSize,
+                    borderAlpha = individualBorder
+                )
                 NavButton(iconUri = "files/score.svg", buttonSize = buttonSize,
                     iconSize = iconSize, borderAlpha = individualBorder) { onNavigate("score") }
                 Spacer(Modifier.width(26.dp * (1f - progress)))
@@ -489,6 +495,268 @@ fun DictionaryWaterButton(
                             "Learn"
                         } else {
                             "Diccionario"
+                        },
+                        modifier = Modifier.size(iconSize),
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onBackground)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeWaterButton(
+    activeOption: String = "home",
+    onNavigate: (String) -> Unit,
+    onHoldChange: (Boolean) -> Unit = {},
+    buttonSize: Dp = 50.dp,
+    iconSize: Dp = 26.dp,
+    borderAlpha: Float = 1f
+) {
+    var expanded by remember {
+        mutableStateOf(false)
+    }
+
+    var selected by remember {
+        mutableStateOf(false)
+    }
+
+    val leccionActive = activeOption == "leccionHome"
+
+    val mainIcon = if (leccionActive) {
+        "files/learn.svg"
+    } else {
+        "files/home.svg"
+    }
+
+    val secondaryIcon = if (leccionActive) {
+        "files/home.svg"
+    } else {
+        "files/learn.svg"
+    }
+
+    val mainRoute = if (leccionActive) {
+        "leccionHome"
+    } else {
+        "home"
+    }
+
+    val secondaryRoute = if (leccionActive) {
+        "home"
+    } else {
+        "leccionHome"
+    }
+
+    val navigateState by rememberUpdatedState(onNavigate)
+    val holdState by rememberUpdatedState(onHoldChange)
+    val mainRouteState by rememberUpdatedState(mainRoute)
+    val secondaryRouteState by rememberUpdatedState(secondaryRoute)
+
+    val density = LocalDensity.current
+    val configuration = LocalViewConfiguration.current
+
+    val buttonPx by rememberUpdatedState(with(density) { buttonSize.toPx() })
+    val optionCenterPx by rememberUpdatedState(with(density) { (64.dp + buttonSize / 2f).toPx() })
+    val optionRadiusPx by rememberUpdatedState(with(density) { (buttonSize / 2f).toPx() })
+
+    val selectionProgress by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(150),
+        label = "WaterSelectionHome"
+    )
+
+    val dropProgress by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(320),
+        label = "WaterDropPositionHome"
+    )
+
+    Box(
+        modifier = Modifier.size(buttonSize),
+        contentAlignment = Alignment.TopCenter
+    ) {
+
+        // Partículas que salen continuamente durante la pulsación.
+        WaterParticles(
+            active = expanded,
+            modifier = Modifier.align(Alignment.Center)
+        )
+
+        // BOTÓN SECUNDARIO
+        AnimatedVisibility(
+            visible = expanded,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = 64.dp * dropProgress),
+            enter = fadeIn(
+                animationSpec = tween(240)
+            ) + scaleIn(
+                initialScale = 0.25f,
+                animationSpec = tween(320)
+            ),
+            exit = fadeOut(
+                animationSpec = tween(150)
+            ) + scaleOut(
+                targetScale = 0.25f,
+                animationSpec = tween(200)
+            )
+        ) {
+            Surface(
+                modifier = Modifier.size(buttonSize),
+                shape = CircleShape,
+                color = CardDictionaryBackgroundColor.copy(
+                    alpha = 0.25f + 0.75f * selectionProgress
+                ),
+                border = BorderStroke(
+                    width = 1.dp,
+                    brush = GlassBorder
+                ),
+                shadowElevation = if (selected) 6.dp else 0.dp
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center
+                ) {
+                    key(secondaryIcon) {
+                        AsyncImage(
+                            model = Res.getUri(secondaryIcon),
+                            contentDescription = "Opción secundaria",
+                            modifier = Modifier.size(iconSize),
+                            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onBackground)
+                        )
+                    }
+                }
+            }
+        }
+
+        // BOTÓN PRINCIPAL
+        Surface(
+            modifier = Modifier
+                .size(buttonSize)
+                .clip(CircleShape)
+                .pointerInput(
+                    configuration.longPressTimeoutMillis
+                ) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+
+                        var quickTap = false
+                        var cancelled = false
+
+                        val completedBeforeHold = withTimeoutOrNull(
+                            configuration.longPressTimeoutMillis
+                        ) {
+                            var finished = false
+
+                            while (!finished) {
+                                val event = awaitPointerEvent()
+
+                                val change = event.changes
+                                    .firstOrNull { it.id == down.id }
+
+                                if (change == null) {
+                                    cancelled = true
+                                    finished = true
+                                } else if (!change.pressed) {
+                                    quickTap = !change.isConsumed
+                                    finished = true
+                                    change.consume()
+                                } else {
+                                    val dx =
+                                        change.position.x - down.position.x
+                                    val dy =
+                                        change.position.y - down.position.y
+
+                                    val distance = hypot(dx, dy)
+
+                                    if (
+                                        change.isConsumed ||
+                                        distance > viewConfiguration.touchSlop
+                                    ) {
+                                        cancelled = true
+                                        finished = true
+                                    }
+                                }
+                            }
+
+                            true
+                        }
+
+                        if (completedBeforeHold == true) {
+                            if (quickTap && !cancelled) {
+                                navigateState(mainRouteState)
+                            }
+                        } else {
+                            // Pulsación prolongada.
+                            expanded = true
+                            selected = false
+                            holdState(true)
+
+                            var activateSecondary = false
+                            var fingerDown = true
+
+                            try {
+                                while (fingerDown) {
+                                    val event = awaitPointerEvent()
+
+                                    val change = event.changes
+                                        .firstOrNull { it.id == down.id }
+
+                                    if (change == null) {
+                                        fingerDown = false
+                                    } else {
+                                        val dx =
+                                            change.position.x -
+                                                    buttonPx / 2f
+
+                                        val dy =
+                                            change.position.y -
+                                                    optionCenterPx
+
+                                        selected =
+                                            hypot(dx, dy) <= optionRadiusPx &&
+                                                    dropProgress >= 0.8f
+
+                                        if (!change.pressed) {
+                                            activateSecondary =
+                                                selected && !change.isConsumed
+
+                                            fingerDown = false
+                                        }
+
+                                        change.consume()
+                                    }
+                                }
+                            } finally {
+                                expanded = false
+                                selected = false
+                                holdState(false)
+                            }
+
+                            if (activateSecondary) {
+                                navigateState(secondaryRouteState)
+                            }
+                        }
+                    }
+                },
+            shape = CircleShape,
+            color = if (expanded) {
+                NavbarWaterActiveGlowColor
+            } else {
+                Color.Transparent
+            },
+            border = buttonBorder(if (expanded) 1f else borderAlpha)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center
+            ) {
+                key(mainIcon) {
+                    AsyncImage(
+                        model = Res.getUri(mainIcon),
+                        contentDescription = if (leccionActive) {
+                            "Lección Home"
+                        } else {
+                            "Home"
                         },
                         modifier = Modifier.size(iconSize),
                         colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onBackground)

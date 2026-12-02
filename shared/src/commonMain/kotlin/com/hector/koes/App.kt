@@ -21,6 +21,7 @@ import com.hector.koes.View.FavoriteView
 import com.hector.koes.View.HangulView
 import com.hector.koes.View.Home
 import com.hector.koes.View.LearnView
+import com.hector.koes.View.Leccion.LeccionHome
 import com.hector.koes.View.OnBoardingName
 import com.hector.koes.View.OnboardingPreferences
 import com.hector.koes.View.ScoreView
@@ -112,6 +113,7 @@ fun App() {
 
     val showGlobalNavbar = currentScreen in setOf(
         "home",
+        "leccionHome",
         "dictionary",
         "oracion",
         "hangul",
@@ -137,11 +139,13 @@ fun App() {
             navbarScrollState.reset()
         }
 
-        // Intercambiar Diccionario y Learn.
+        // Intercambiar Diccionario, Learn, Home y LeccionHome.
 
         if (
             route == "dictionary" ||
-            route == "oracion"
+            route == "oracion" ||
+            route == "home" ||
+            route == "leccionHome"
         ) {
             activeNavbarOption = route
         }
@@ -249,6 +253,18 @@ fun App() {
                             onNavigate = navigate,
                             showNavbar = false,
                             enableNavbarScroll = true
+                        )
+                    }
+
+                    // ------------------------
+                    // LECCION HOME
+                    // ------------------------
+
+                    "leccionHome" -> {
+
+                        LeccionHome(
+                            onNavigate = navigate,
+                            showNavbar = false
                         )
                     }
 
