@@ -4,10 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,7 +60,6 @@ fun FavoriteView(
 
     val listState = rememberLazyListState()
 
-    // Detectar scroll para cargar 20 más progresivamente
     val shouldLoadMore = remember {
         derivedStateOf {
             val total = listState.layoutInfo.totalItemsCount
@@ -72,7 +74,6 @@ fun FavoriteView(
         }
     }
 
-    // Estado para el Modal
     var showModal by remember { mutableStateOf(false) }
     var selectedItem by remember { mutableStateOf<DictionaryItem?>(null) }
     val sheetState = rememberModalBottomSheetState()
@@ -88,7 +89,6 @@ fun FavoriteView(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .nestedScroll(navbarScrollState.connection)
     ) {
         LazyColumn(
@@ -101,7 +101,9 @@ fun FavoriteView(
                 ),
             userScrollEnabled = !isHolding,
             contentPadding = PaddingValues(
-                top = 76.dp,
+                top = WindowInsets.statusBars
+                    .asPaddingValues()
+                    .calculateTopPadding() + 76.dp,
                 bottom = 24.dp
             ),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -153,6 +155,7 @@ fun FavoriteView(
             Navbar(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .statusBarsPadding()
                     .padding(top = 8.dp)
                     .zIndex(10f),
                 scrollProgress = navbarScrollState.progress,
@@ -165,7 +168,6 @@ fun FavoriteView(
             )
         }
 
-        // ModalBottomSheet para detalle de favorito
         if (showModal && selectedItem != null) {
             val item = selectedItem!!
             val isFav = FavoritesManager.isFavorite(item)

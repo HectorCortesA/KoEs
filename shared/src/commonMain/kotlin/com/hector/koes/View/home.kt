@@ -51,9 +51,7 @@ fun Home(
     },
     enableNavbarScroll: Boolean = showNavbar
 ) {
-
     val currentItem by viewModel.currentItem.collectAsState()
-
     val writingMode by viewModel.writingMode.collectAsState()
 
     var textFieldValue by remember {
@@ -68,8 +66,6 @@ fun Home(
         mutableStateOf(true)
     }
 
-    // PALABRA U ORACIÓN OBJETIVO
-
     val suggestion = if (
         writingMode == WritingMode.PALABRAS
     ) {
@@ -78,8 +74,6 @@ fun Home(
         currentItem?.ejemploKoreano ?: ""
     }
 
-    // TRADUCCIÓN AL ESPAÑOL
-
     val displaySpanish = if (
         writingMode == WritingMode.PALABRAS
     ) {
@@ -87,8 +81,6 @@ fun Home(
     } else {
         currentItem?.ejemploSpanish
     }
-
-    // LIMPIAR TEXTO CUANDO CAMBIA LA PALABRA
 
     LaunchedEffect(currentItem) {
         textFieldValue = TextFieldValue("")
@@ -102,19 +94,13 @@ fun Home(
         TextPrimary
     }
 
-    // ESTADO DE LA NAVBAR
-
     val collapseDistance = 100.dp
 
     val navbarScrollState = rememberNavbarScrollState(
         collapseDistance = collapseDistance
     )
 
-    // ESTADO DEL EFECTO GLASS
-
     val hazeState = rememberHazeState()
-
-    // CONTROL DE PULSACIÓN PROLONGADA
 
     var isHolding by remember {
         mutableStateOf(false)
@@ -123,14 +109,10 @@ fun Home(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .nestedScroll(
                 navbarScrollState.connection
             )
     ) {
-
-        // CONTENIDO DESPLAZABLE
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -140,13 +122,13 @@ fun Home(
                 ),
             userScrollEnabled = !isHolding,
             contentPadding = PaddingValues(
-                top = 76.dp,
+                top = WindowInsets.statusBars
+                    .asPaddingValues()
+                    .calculateTopPadding() + 76.dp,
                 bottom = 24.dp
             )
         ) {
-
             item {
-
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -157,19 +139,14 @@ fun Home(
                                 Modifier
                             }
                         )
-                        .padding(top = 20.dp),
+                        .padding(top = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-
-                    // PALABRA EN ESPAÑOL
-
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.height(60.dp)
                     ) {
-
                         if (displaySpanish != null) {
-
                             Text(
                                 text = displaySpanish,
                                 color = textColor,
@@ -178,17 +155,12 @@ fun Home(
                                     showTooltip &&
                                     writingMode == WritingMode.PALABRAS
                                 ) {
-
                                     Modifier.blur(5.dp)
-
                                 } else {
-
                                     Modifier
                                 }
                             )
-
                         } else {
-
                             BouncingDotsLoadingAnimation(
                                 dotSize = 10.dp,
                                 dotColorActive = ButtonActiveBlue,
@@ -196,13 +168,10 @@ fun Home(
                             )
                         }
 
-                        // TOOLTIP DE ROMANIZACIÓN
-
                         if (
                             showTooltip &&
                             writingMode == WritingMode.PALABRAS
                         ) {
-
                             Box(
                                 modifier = Modifier
                                     .width(162.dp)
@@ -215,7 +184,6 @@ fun Home(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-
                                 Text(
                                     text = currentItem?.romanization ?: "",
                                     color = textColor,
@@ -225,21 +193,15 @@ fun Home(
                         }
                     }
 
-                    // PALABRA EN COREANO
-
                     Text(
                         text = suggestion,
                         color = textColor,
                         fontSize = 18.sp,
                         modifier = Modifier.pointerInput(Unit) {
-
                             detectTapGestures(
                                 onPress = {
-
                                     showTooltip = true
-
                                     tryAwaitRelease()
-
                                     showTooltip = false
                                 }
                             )
@@ -250,23 +212,17 @@ fun Home(
                         modifier = Modifier.height(20.dp)
                     )
 
-                    // CAMPO DE ESCRITURA
-
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
                         val visualText = remember(
                             textFieldValue.text,
                             suggestion,
                             isDark
                         ) {
-
                             buildAnnotatedString {
-
                                 val text = textFieldValue.text
-
                                 val isWordFullyComplete =
                                     text.isNotEmpty() &&
                                             suggestion.isNotEmpty() &&
@@ -287,7 +243,6 @@ fun Home(
                                     )
 
                                 for (i in text.indices) {
-
                                     val isCorrect =
                                         isWordFullyComplete ||
                                                 validation.getOrElse(i) {
@@ -303,24 +258,19 @@ fun Home(
                                             }
                                         )
                                     ) {
-
                                         append(text[i])
                                     }
                                 }
-
-                                // TEXTO RESTANTE
 
                                 if (
                                     text.length < suggestion.length &&
                                     !isWordFullyComplete
                                 ) {
-
                                     withStyle(
                                         style = SpanStyle(
                                             color = TextGhostAlphaColor
                                         )
                                     ) {
-
                                         append(
                                             suggestion.substring(
                                                 text.length
@@ -333,27 +283,19 @@ fun Home(
 
                         BasicTextField(
                             value = textFieldValue,
-
                             onValueChange = { newValue ->
-
                                 if (!showCustomKeyboard) {
-
                                     textFieldValue = newValue
-
                                     viewModel.checkCompletion(
                                         newValue.text
                                     ) {
-
                                         textFieldValue =
                                             TextFieldValue("")
                                     }
                                 }
                             },
-
                             readOnly = showCustomKeyboard,
-
                             textStyle = TextStyle(
-
                                 color = if (isDark) {
                                     Color.White.copy(
                                         alpha = 0.1f
@@ -361,9 +303,7 @@ fun Home(
                                 } else {
                                     Color.Transparent
                                 },
-
                                 textAlign = TextAlign.Center,
-
                                 fontSize = if (
                                     writingMode == WritingMode.PALABRAS
                                 ) {
@@ -371,44 +311,33 @@ fun Home(
                                 } else {
                                     24.sp
                                 },
-
                                 fontWeight = FontWeight.Bold
                             ),
-
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
                                     horizontal = 20.dp
                                 )
                                 .pointerInput(Unit) {
-
                                     detectTapGestures(
                                         onTap = {
                                             showCustomKeyboard = true
                                         }
                                     )
                                 },
-
                             cursorBrush = SolidColor(
                                 TextPrimary
                             ),
-
                             singleLine =
                                 writingMode == WritingMode.PALABRAS,
-
                             decorationBox = { innerTextField ->
-
                                 Box(
                                     contentAlignment = Alignment.Center
                                 ) {
-
                                     Text(
                                         text = visualText,
-
                                         style = TextStyle(
-
                                             textAlign = TextAlign.Center,
-
                                             fontSize = if (
                                                 writingMode == WritingMode.PALABRAS
                                             ) {
@@ -416,13 +345,10 @@ fun Home(
                                             } else {
                                                 24.sp
                                             },
-
                                             fontWeight = FontWeight.Bold
                                         ),
-
                                         modifier = Modifier.fillMaxWidth()
                                     )
-
                                     innerTextField()
                                 }
                             }
@@ -431,13 +357,8 @@ fun Home(
                 }
             }
 
-            // RECORRIDO MÍNIMO PARA LA NAVBAR
-            // Permite hacer scroll cuando hay poco contenido.
-
             if (showNavbar) {
-
                 item {
-
                     Spacer(
                         modifier = Modifier.height(
                             collapseDistance
@@ -447,104 +368,73 @@ fun Home(
             }
         }
 
-        // TECLADO COREANO FIJO
-
         if (showCustomKeyboard) {
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter),
                 contentAlignment = Alignment.Center
             ) {
-
                 KoreanKeyboard(
-
                     onKeyClick = { key ->
-
                         val newText = if (key == " ") {
-
                             textFieldValue.text + " "
-
                         } else {
-
                             HangulUtils.compose(
                                 textFieldValue.text,
                                 key
                             )
                         }
-
                         textFieldValue = TextFieldValue(
                             text = newText,
                             selection = TextRange(
                                 newText.length
                             )
                         )
-
                         viewModel.checkCompletion(
                             newText
                         ) {
-
                             textFieldValue =
                                 TextFieldValue("")
                         }
                     },
-
                     onShiftClick = {},
-
                     onDeleteClick = {
-
                         val newText = HangulUtils.backspace(
                             textFieldValue.text
                         )
-
                         textFieldValue = TextFieldValue(
                             text = newText,
                             selection = TextRange(
                                 newText.length
                             )
                         )
-
                         viewModel.checkCompletion(
                             newText
                         ) {}
                     },
-
                     onNumberClick = {},
-
                     onSettingsClick = {},
-
                     onNativeKeyboardClick = {
-
                         showCustomKeyboard = false
                     }
                 )
             }
         }
 
-        // NAVBAR FLOTANTE
-        // Debe permanecer fuera del LazyColumn.
-
         if (showNavbar) {
-
             Navbar(
-
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .statusBarsPadding()
                     .padding(top = 8.dp)
                     .zIndex(10f),
-
                 scrollProgress =
                     navbarScrollState.progress,
-
                 hazeState = hazeState,
-
                 activeOption = "home",
-
                 onNavigate = onNavigate,
-
                 onHoldChange = { holding ->
-
                     isHolding = holding
                 }
             )
@@ -555,6 +445,5 @@ fun Home(
 @Preview(showBackground = true)
 @Composable
 fun HomePreview() {
-
     Home()
 }

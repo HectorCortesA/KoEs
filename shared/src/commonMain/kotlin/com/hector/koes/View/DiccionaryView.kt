@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,13 +73,11 @@ fun DiccionaryView(
 
     val listState = rememberLazyListState()
 
-    // Detectamos cuando llegamos al final de la lista para cargar más
     val shouldLoadMore = remember {
         derivedStateOf {
             val totalItemsCount = listState.layoutInfo.totalItemsCount
             val lastVisibleItemIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
 
-            // Si estamos a 5 elementos del final, cargamos más
             lastVisibleItemIndex >= totalItemsCount - 5 && totalItemsCount > 0
         }
     }
@@ -87,7 +88,6 @@ fun DiccionaryView(
         }
     }
 
-    // Estado para el Modal
     var showModal by remember { mutableStateOf(false) }
     var selectedItem by remember { mutableStateOf<DictionaryItem?>(null) }
     val sheetState = rememberModalBottomSheetState()
@@ -101,7 +101,6 @@ fun DiccionaryView(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .nestedScroll(navbarScrollState.connection)
     ) {
         LazyColumn(
@@ -114,7 +113,9 @@ fun DiccionaryView(
                 ),
             userScrollEnabled = !isHolding,
             contentPadding = PaddingValues(
-                top = 76.dp,
+                top = WindowInsets.statusBars
+                    .asPaddingValues()
+                    .calculateTopPadding() + 76.dp,
                 bottom = 24.dp
             ),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -219,6 +220,7 @@ fun DiccionaryView(
             Navbar(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .statusBarsPadding()
                     .padding(top = 8.dp)
                     .zIndex(10f),
                 scrollProgress = navbarScrollState.progress,
@@ -231,7 +233,6 @@ fun DiccionaryView(
             )
         }
 
-        // Implementación del ModalBottomSheet
         if (showModal && selectedItem != null) {
             val item = selectedItem!!
             val favoritesList by FavoritesManager.favorites.collectAsState()

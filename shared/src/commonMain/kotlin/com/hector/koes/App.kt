@@ -27,6 +27,7 @@ import com.hector.koes.View.OnboardingPreferences
 import com.hector.koes.View.ScoreView
 import com.hector.koes.View.SettingsView
 
+import com.hector.koes.components.StatusBarBlur
 import com.hector.koes.components.navbar.Navbar
 import com.hector.koes.components.navbar.rememberNavbarScrollState
 
@@ -168,13 +169,17 @@ fun App() {
 
     KoesTheme {
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    MaterialTheme.colorScheme.background
-                )
+        StatusBarBlur(
+            background = MaterialTheme.colorScheme.background
         ) {
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        MaterialTheme.colorScheme.background
+                    )
+            ) {
 
             // --------------------------------
             // CONTENIDO GLOBAL
@@ -424,4 +429,5 @@ fun App() {
             }
         }
     }
+}
 }
