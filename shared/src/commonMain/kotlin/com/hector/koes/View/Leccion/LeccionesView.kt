@@ -1,0 +1,397 @@
+package com.hector.koes.View.Leccion
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.zIndex
+import com.example.sakura.ui.components.ResponsiveWindSakuraProgressBar
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+private val Background = Color(0xFFAEC8D5)
+private val WordBorder = Color(0xFF809BA3).copy(alpha = 0.55f)
+private val WordShape = RoundedCornerShape(10.dp)
+private val BankWordColor = Color(0xFFE3E9EC)
+private val BankWordShadow = Shadow(
+    radius = 10.dp,
+    color = Color.Black.copy(alpha = 0.25f),
+    spread = 0.dp,
+    offset = DpOffset(0.dp, 0.dp)
+)
+private val SpeechGlass = Color(0xFFD9D9D9).copy(alpha = 0.20f)
+private val Ink = Color(0xFF344B5D)
+private val Line = Color(0xFF809BA3)
+private val Glass = Color.White.copy(alpha = 0.13f)
+private val Rim = Color.White.copy(alpha = 0.70f)
+
+data class LessonQuestion(
+    val id: Int,
+    val question: String,
+    val instruction: String,
+    val words: List<String>,
+    val correctAnswer: List<String>
+)
+
+private data class LessonWord(val id: Int, val text: String)
+private data class DraggingWord(
+    val word: LessonWord,
+    val position: Offset,
+    val touchOffset: Offset,
+    val size: IntSize
+)
+private enum class Validation { IDLE, CORRECT, INCORRECT }
+
+object LessonMockData {
+    val questions = listOf(
+        LessonQuestion(1, "¿Cómo se dice «Yo como arroz»?", "Ordena las palabras en coreano",
+            listOf("먹어요", "저는", "학교에", "밥을", "가요", "오늘", "물을", "친구", "좋아요"),
+            listOf("저는", "밥을", "먹어요")),
+        LessonQuestion(2, "¿Cómo se dice «Voy a la escuela»?", "Completa la oración",
+            listOf("학교에", "먹어요", "저는", "가요", "사과", "물을", "오늘", "책을", "친구"),
+            listOf("저는", "학교에", "가요")),
+        LessonQuestion(3, "¿Cómo se dice «Bebo agua»?", "Ordena las palabras",
+            listOf("마셔요", "책을", "저는", "학교에", "물을", "먹어요", "오늘", "사과", "가요"),
+            listOf("저는", "물을", "마셔요")),
+        LessonQuestion(4, "¿Cómo se dice «Leo un libro»?", "Construye la oración",
+            listOf("읽어요", "친구", "책을", "저는", "학교에", "가요", "물을", "오늘", "먹어요"),
+            listOf("저는", "책을", "읽어요")),
+        LessonQuestion(5, "¿Cómo se dice «Como una manzana»?", "Completa la última oración",
+            listOf("사과를", "저는", "가요", "물을", "학교에", "먹어요", "책을", "오늘", "친구"),
+            listOf("저는", "사과를", "먹어요"))
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LeccionesView(
+    modifier: Modifier = Modifier,
+    questions: List<LessonQuestion> = LessonMockData.questions,
+    onClose: () -> Unit = {},
+    onSpeak: (String) -> Unit = {},
+    onCompleted: () -> Unit = {},
+    characterContent: @Composable () -> Unit = {
+        Text("🌸", fontSize = 64.sp)
+    }
+) {
+    if (questions.isEmpty()) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("No hay lecciones disponibles")
+        }
+        return
+    }
+    // El diseño de referencia tiene nueve espacios fijos.
+    require(questions.all { it.words.size in 1..9 && it.correctAnswer.isNotEmpty() })
+    var currentIndex by remember(questions) { mutableIntStateOf(0) }
+    var completed by remember(questions) { mutableIntStateOf(0) }
+    var finished by remember(questions) { mutableStateOf(false) }
+    val question = questions[currentIndex]
+    val words = remember(questions, currentIndex) {
+        question.words.mapIndexed { index, text -> LessonWord(index, text) }
+    }
+    val selected = remember(questions, currentIndex) { mutableStateListOf<LessonWord>() }
+    var dragging by remember(questions, currentIndex) { mutableStateOf<DraggingWord?>(null) }
+    var validation by remember(questions, currentIndex) { mutableStateOf(Validation.IDLE) }
+    var answerBounds by remember { mutableStateOf(Rect.Zero) }
+    var bankBounds by remember { mutableStateOf(Rect.Zero) }
+    var rootPosition by remember { mutableStateOf(Offset.Zero) }
+    val enabled = !finished && validation == Validation.IDLE && selected.size < question.correctAnswer.size
+    val completedCallback by rememberUpdatedState(onCompleted)
+
+    fun select(word: LessonWord) {
+        if (enabled && selected.none { it.id == word.id }) selected.add(word)
+    }
+
+    LaunchedEffect(questions, currentIndex, selected.toList()) {
+        if (finished || selected.size != question.correctAnswer.size) return@LaunchedEffect
+        if (selected.map { it.text } == question.correctAnswer) {
+            validation = Validation.CORRECT
+            completed = currentIndex + 1
+            delay(1100)
+            if (currentIndex < questions.lastIndex) currentIndex++
+            else { finished = true; completedCallback() }
+        } else {
+            validation = Validation.INCORRECT
+            delay(850)
+            validation = Validation.IDLE
+            selected.clear()
+        }
+    }
+
+    BoxWithConstraints(
+        modifier.fillMaxSize().background(Background)
+            .onGloballyPositioned { rootPosition = it.positionInRoot() }
+    ) {
+        val w = maxWidth
+        val h = maxHeight
+        val density = LocalDensity.current
+
+        // Encabezado, aproximadamente al 10% de la altura.
+        Row(
+            Modifier.offset(x = w * 0.065f, y = h * 0.074f)
+                .width(w * 0.88f).height(h * 0.05f),
+            horizontalArrangement = Arrangement.spacedBy(w * 0.025f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ResponsiveWindSakuraProgressBar(
+                progress = completed.toFloat() / questions.size,
+                modifier = Modifier.weight(1f).height(h * 0.029f)
+            )
+            GlassButton("×", "Cerrar lección", w * 0.105f, onClick = onClose)
+        }
+
+        if (finished) {
+            Column(Modifier.align(Alignment.Center).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("🌸", fontSize = 64.sp)
+                Text("¡Lección completada!", color = Ink, fontSize = 24.sp)
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = onClose,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Ink),
+                    border = BorderStroke(1.dp, WordBorder)
+                ) { Text("Continuar") }
+            }
+        } else {
+            // Personaje y globo con esquinas asimétricas.
+            Box(Modifier.offset(x = w * 0.075f, y = h * 0.155f)
+                .width(w * 0.235f).height(h * 0.12f),
+                contentAlignment = Alignment.Center) { characterContent() }
+
+            val bubbleShape = RoundedCornerShape(
+                topStart = 27.dp, topEnd = 27.dp,
+                bottomEnd = 27.dp, bottomStart = 0.dp
+            )
+            Box(Modifier.offset(x = w * 0.36f, y = h * 0.17f)
+                .width(w * 0.56f).height(h * 0.10f)
+                .clip(bubbleShape).background(SpeechGlass).border(1.dp, Rim, bubbleShape)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center) {
+                Text(question.question, color = Ink, fontSize = 16.sp,
+                    textAlign = TextAlign.Center)
+            }
+            Box(Modifier.offset(x = w * 0.85f, y = h * 0.158f)) {
+                GlassButton("🔊", "Pronunciar en coreano", 36.dp, height = 35.dp) {
+                    onSpeak(question.correctAnswer.joinToString(" "))
+                }
+            }
+
+            // Área de respuesta: el fondo no cambia durante el arrastre.
+            // Los colores de validación aparecen solo al comprobar la oración.
+            val answerShape = RoundedCornerShape(28.dp)
+            val answerColor by animateColorAsState(when (validation) {
+                Validation.CORRECT -> Color(0xFF79BA91).copy(alpha = 0.3f)
+                Validation.INCORRECT -> Color(0xFFD97878).copy(alpha = 0.3f)
+                Validation.IDLE -> Glass
+            }, label = "answerColor")
+            BoxWithConstraints(Modifier.offset(x = w * 0.053f, y = h * 0.318f)
+                .width(w * 0.89f).height(h * 0.247f)
+                .clip(answerShape).background(answerColor).border(1.dp, Rim, answerShape)
+                .onGloballyPositioned { answerBounds = it.boundsInRoot() }
+                .padding(horizontal = w * 0.05f)) {
+                val areaHeight = maxHeight
+                listOf(0.32f, 0.56f, 0.80f).forEach { fraction ->
+                    Box(Modifier.offset(y = areaHeight * fraction)
+                        .fillMaxWidth().height(1.dp).background(Line))
+                }
+                FlowRow(Modifier.fillMaxWidth().padding(top = areaHeight * 0.08f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    selected.forEach { word ->
+                        key(word.id) {
+                            WordCard(word.text, Modifier.widthIn(min = 56.dp)
+                                .height((areaHeight * 0.21f).coerceAtMost(42.dp))
+                                .clickable(
+                                    enabled = validation == Validation.IDLE,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { selected.remove(word) })
+                        }
+                    }
+                }
+                if (validation != Validation.IDLE) {
+                    Text(if (validation == Validation.CORRECT) "¡Correcto!" else "Inténtalo nuevamente",
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
+                        color = Ink, fontSize = 12.sp)
+                }
+            }
+
+            // Panel blanco inferior, sin margen lateral y hasta el borde inferior.
+            LessonWordBank(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(h * 0.31f)
+                    .onGloballyPositioned { bankBounds = it.boundsInRoot() },
+                words = words,
+                selectedWords = selected,
+                draggingWordId = dragging?.word?.id,
+                enabled = enabled,
+                onTap = { select(it) },
+                onDragStart = { word, position, touch, size ->
+                    dragging = DraggingWord(word, position, touch, size)
+                },
+                onDrag = { amount -> dragging = dragging?.let { it.copy(position = it.position + amount) } },
+                onDragEnd = {
+                    dragging?.let { if (answerBounds.contains(it.position)) select(it.word) }
+                    dragging = null
+                },
+                onDragCancel = { dragging = null }
+            )
+        }
+        dragging?.let { drag ->
+            val topLeft = drag.position - drag.touchOffset
+            val point = topLeft - rootPosition
+            val center = topLeft + Offset(drag.size.width / 2f, drag.size.height / 2f)
+            val insideBank = bankBounds.contains(center)
+            WordCard(
+                text = drag.word.text,
+                modifier = Modifier.offset {
+                    IntOffset(point.x.roundToInt(), point.y.roundToInt())
+                }.size(
+                    with(density) { drag.size.width.toDp() },
+                    with(density) { drag.size.height.toDp() }
+                ).zIndex(10f),
+                inBank = insideBank
+            )
+        }
+    }
+}
+
+// Coordenadas relativas de los nueve espacios: no se reorganizan al seleccionar.
+private val slotX = listOf(
+    0.10f, 0.34f, 0.60f,
+    0.16f, 0.46f, 0.73f,
+    0.07f, 0.36f, 0.63f
+)
+
+@Composable
+private fun LessonWordBank(
+    modifier: Modifier,
+    words: List<LessonWord>,
+    selectedWords: List<LessonWord>,
+    draggingWordId: Int?,
+    enabled: Boolean,
+    onTap: (LessonWord) -> Unit,
+    onDragStart: (LessonWord, Offset, Offset, IntSize) -> Unit,
+    onDrag: (Offset) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit
+) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+        .background(Color.White)) {
+        val w = maxWidth
+        val h = maxHeight
+        val cardHeight = h * 0.19f
+        val rowY = listOf(0.145f, 0.395f, 0.645f)
+        words.forEachIndexed { index, word ->
+            key(word.id) {
+                val used = selectedWords.any { it.id == word.id }
+                val moving = draggingWordId == word.id
+                // Conserva el anclaje original, pero permite crecer hasta la siguiente tarjeta.
+                val nextX = if (index % 3 == 2) 0.97f else slotX[index + 1]
+                val maxCardWidth = (w * (nextX - slotX[index]) - 8.dp).coerceAtLeast(1.dp)
+                val minCardWidth = (w * 0.17f).coerceAtMost(maxCardWidth)
+                var position by remember { mutableStateOf(Offset.Zero) }
+                var cardSize by remember { mutableStateOf(IntSize.Zero) }
+                val latestPosition by rememberUpdatedState(position)
+                val latestSize by rememberUpdatedState(cardSize)
+                val start by rememberUpdatedState(onDragStart)
+                val move by rememberUpdatedState(onDrag)
+                val end by rememberUpdatedState(onDragEnd)
+                val cancel by rememberUpdatedState(onDragCancel)
+                val tap by rememberUpdatedState(onTap)
+                Box(Modifier.offset(x = w * slotX[index], y = h * rowY[index / 3])
+                    .widthIn(min = minCardWidth, max = maxCardWidth).height(cardHeight)
+                    .onGloballyPositioned {
+                        position = it.positionInRoot()
+                        cardSize = it.size
+                    }
+                    .then(if (!used && enabled) Modifier.pointerInput(word.id) {
+                        detectDragGestures(
+                            onDragStart = { touch -> start(word, latestPosition + touch, touch, latestSize) },
+                            onDrag = { change, amount -> change.consume(); move(amount) },
+                            onDragEnd = { end() },
+                            onDragCancel = { cancel() }
+                        )
+                    }.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { tap(word) } else Modifier)) {
+                    // La tarjeta invisible mantiene las dimensiones y el detector de arrastre.
+                    WordCard(
+                        word.text,
+                        Modifier.widthIn(min = minCardWidth, max = maxCardWidth)
+                            .fillMaxHeight().alpha(if (used || moving) 0f else 1f),
+                        inBank = true
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WordCard(
+    text: String,
+    modifier: Modifier = Modifier,
+    inBank: Boolean = false
+) {
+    val style = if (inBank) {
+        Modifier.dropShadow(shape = WordShape, shadow = BankWordShadow)
+            .background(BankWordColor, WordShape)
+    } else {
+        Modifier.background(Color.Transparent, WordShape)
+            .border(1.dp, WordBorder, WordShape)
+    }
+    Box(modifier.then(style).padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center) {
+        Text(text, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center, maxLines = 2)
+    }
+}
+
+@Composable
+private fun GlassButton(
+    symbol: String, description: String, size: Dp,
+    height: Dp = size, onClick: () -> Unit
+) {
+    Box(Modifier.size(size, height).clip(CircleShape).background(SpeechGlass)
+        .border(1.dp, Rim, CircleShape).semantics { contentDescription = description }
+        .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick
+        ), contentAlignment = Alignment.Center) {
+        Text(symbol, color = Ink, fontSize = if (symbol == "×") 24.sp else 16.sp)
+    }
+}
+
+@Preview
+@Composable
+fun LeccionesViewPreview() {
+    LeccionesView()
+
+}
