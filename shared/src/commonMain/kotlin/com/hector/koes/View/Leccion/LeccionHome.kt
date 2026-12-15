@@ -164,7 +164,7 @@ fun LeccionHome(
                     title = node.title,
                     alignment = node.alignment,
                     onClick = {
-                        // Acción al presionar la planta
+                        onNavigate("leccionesView")
                     }
                 )
                 Spacer(modifier = Modifier.height(24.dp))

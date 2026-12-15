@@ -22,6 +22,7 @@ import com.hector.koes.View.HangulView
 import com.hector.koes.View.Home
 import com.hector.koes.View.LearnView
 import com.hector.koes.View.Leccion.LeccionHome
+import com.hector.koes.View.Leccion.LeccionesView
 import com.hector.koes.View.OnBoardingName
 import com.hector.koes.View.OnboardingPreferences
 import com.hector.koes.View.ScoreView
@@ -270,6 +271,23 @@ fun App() {
                         LeccionHome(
                             onNavigate = navigate,
                             showNavbar = false
+                        )
+                    }
+
+                    // ------------------------
+                    // LECCIONES DETALLE
+                    // ------------------------
+
+                    "leccionesView",
+                    "lecciones" -> {
+
+                        LeccionesView(
+                            onClose = {
+                                navigate("leccionHome")
+                            },
+                            onCompleted = {
+                                navigate("leccionHome")
+                            }
                         )
                     }
 
