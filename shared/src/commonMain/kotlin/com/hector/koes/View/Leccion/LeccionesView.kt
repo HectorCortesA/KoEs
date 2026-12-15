@@ -1,5 +1,9 @@
 package com.hector.koes.View.Leccion
 
+import androidx.compose.ui.tooling.preview.Preview
+
+
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -19,6 +23,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -27,10 +32,27 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
 import com.example.sakura.ui.components.ResponsiveWindSakuraProgressBar
+import com.hector.koes.resources.Res
+import com.hector.koes.resources.frame_01
+import com.hector.koes.resources.frame_02
+import com.hector.koes.resources.frame_03
+import com.hector.koes.resources.frame_04
+import com.hector.koes.resources.frame_05
+import com.hector.koes.resources.frame_06
+import com.hector.koes.resources.frame_07
+import com.hector.koes.resources.frame_08
+import com.hector.koes.resources.frame_09
+import com.hector.koes.resources.frame_10
+import com.hector.koes.resources.frame_11
+import com.hector.koes.resources.frame_12
+import com.hector.koes.resources.frame_13
+import com.hector.koes.resources.frame_14
+import com.hector.koes.resources.frame_15
+import com.hector.koes.resources.frame_16
+import org.jetbrains.compose.resources.painterResource
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -95,9 +117,9 @@ fun LeccionesView(
     onClose: () -> Unit = {},
     onSpeak: (String) -> Unit = {},
     onCompleted: () -> Unit = {},
-    characterContent: @Composable () -> Unit = {
-        Text("🌸", fontSize = 64.sp)
-    }
+    // null: una secuencia por pulsación; true/false: sincronizar con el estado del TTS.
+    speechIsPlaying: Boolean? = null,
+    characterContent: (@Composable () -> Unit)? = null
 ) {
     if (questions.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -111,6 +133,7 @@ fun LeccionesView(
     var completed by remember(questions) { mutableIntStateOf(0) }
     var finished by remember(questions) { mutableStateOf(false) }
     val question = questions[currentIndex]
+    var characterPlaybackId by remember(questions, currentIndex) { mutableIntStateOf(0) }
     val words = remember(questions, currentIndex) {
         question.words.mapIndexed { index, text -> LessonWord(index, text) }
     }
@@ -181,7 +204,17 @@ fun LeccionesView(
             // Personaje y globo con esquinas asimétricas.
             Box(Modifier.offset(x = w * 0.075f, y = h * 0.155f)
                 .width(w * 0.235f).height(h * 0.12f),
-                contentAlignment = Alignment.Center) { characterContent() }
+                contentAlignment = Alignment.Center) {
+                if (characterContent != null) {
+                    characterContent()
+                } else {
+                    LessonCharacterAnimation(
+                        playbackId = characterPlaybackId,
+                        speechIsPlaying = speechIsPlaying,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
 
             val bubbleShape = RoundedCornerShape(
                 topStart = 27.dp, topEnd = 27.dp,
@@ -197,6 +230,7 @@ fun LeccionesView(
             }
             Box(Modifier.offset(x = w * 0.85f, y = h * 0.158f)) {
                 GlassButton("🔊", "Pronunciar en coreano", 36.dp, height = 35.dp) {
+                    characterPlaybackId++
                     onSpeak(question.correctAnswer.joinToString(" "))
                 }
             }
@@ -278,6 +312,58 @@ fun LeccionesView(
             )
         }
     }
+}
+
+
+// Los PNG deben estar en commonMain/composeResources/drawable.
+private val lessonCharacterFrames = listOf(
+    Res.drawable.frame_01,
+    Res.drawable.frame_02,
+    Res.drawable.frame_03,
+    Res.drawable.frame_04,
+    Res.drawable.frame_05,
+    Res.drawable.frame_06,
+    Res.drawable.frame_07,
+    Res.drawable.frame_08,
+    Res.drawable.frame_09,
+    Res.drawable.frame_10,
+    Res.drawable.frame_11,
+    Res.drawable.frame_12,
+    Res.drawable.frame_13,
+    Res.drawable.frame_14,
+    Res.drawable.frame_15,
+    Res.drawable.frame_16
+)
+
+@Composable
+private fun LessonCharacterAnimation(
+    playbackId: Int,
+    speechIsPlaying: Boolean?,
+    modifier: Modifier = Modifier,
+    frameDurationMillis: Long = 150L
+) {
+    var frameIndex by remember { mutableIntStateOf(0) }
+    // Preparar los 16 painters antes de comenzar para evitar cargar cada imagen durante el arrastre o la animación.
+    val painters = lessonCharacterFrames.map { painterResource(it) }
+
+    LaunchedEffect(playbackId, speechIsPlaying, frameDurationMillis) {
+        frameIndex = 0
+        if (playbackId == 0 || speechIsPlaying == false) return@LaunchedEffect
+        do {
+            for (index in painters.indices) {
+                frameIndex = index
+                delay(frameDurationMillis.coerceAtLeast(1L))
+            }
+        } while (speechIsPlaying == true)
+        frameIndex = 0
+    }
+
+    Image(
+        painter = painters[frameIndex],
+        contentDescription = "Personaje de la lección",
+        modifier = modifier,
+        contentScale = ContentScale.Fit
+    )
 }
 
 // Coordenadas relativas de los nueve espacios: no se reorganizan al seleccionar.
@@ -388,6 +474,7 @@ private fun GlassButton(
         Text(symbol, color = Ink, fontSize = if (symbol == "×") 24.sp else 16.sp)
     }
 }
+
 
 @Preview
 @Composable
