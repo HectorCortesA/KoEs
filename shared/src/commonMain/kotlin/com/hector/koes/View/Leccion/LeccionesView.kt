@@ -3,6 +3,7 @@ package com.hector.koes.View.Leccion
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -106,7 +107,8 @@ data class LessonQuestion(
     val question: String,
     val instruction: String,
     val words: List<String>,
-    val correctAnswer: List<String>
+    val correctAnswer: List<String>,
+    val suggestionSpanish: String? = null
 )
 
 private data class LessonWord(val id: Int, val text: String)
@@ -126,35 +128,40 @@ object LessonMockData {
             "¿Cómo se dice «Yo como arroz»?",
             "Ordena las palabras en coreano",
             listOf("먹어요", "저는", "학교에", "밥을", "가요", "오늘", "물을", "친구", "좋아요"),
-            listOf("저는", "밥을", "먹어요")
+            listOf("저는", "밥을", "먹어요"),
+            suggestionSpanish = "Yo como arroz"
         ),
         LessonQuestion(
             2,
             "¿Cómo se dice «Voy a la escuela»?",
             "Completa la oración",
             listOf("학교에", "먹어요", "저는", "가요", "사과", "물을", "오늘", "책을", "친구"),
-            listOf("저는", "학교에", "가요")
+            listOf("저는", "학교에", "가요"),
+            suggestionSpanish = "Voy a la escuela"
         ),
         LessonQuestion(
             3,
             "¿Cómo se dice «Bebo agua»?",
             "Ordena las palabras",
             listOf("마셔요", "책을", "저는", "학교에", "물을", "먹어요", "오늘", "사과", "가요"),
-            listOf("저는", "물을", "마셔요")
+            listOf("저는", "물을", "마셔요"),
+            suggestionSpanish = "Bebo agua"
         ),
         LessonQuestion(
             4,
             "¿Cómo se dice «Leo un libro»?",
             "Construye la oración",
             listOf("읽어요", "친구", "책을", "저는", "학교에", "가요", "물을", "오늘", "먹어요"),
-            listOf("저는", "책을", "읽어요")
+            listOf("저는", "책을", "읽어요"),
+            suggestionSpanish = "Leo un libro"
         ),
         LessonQuestion(
             5,
             "¿Cómo se dice «Como una manzana»?",
             "Completa la última oración",
             listOf("사과를", "저는", "가요", "물을", "학교에", "먹어요", "책을", "오늘", "친구"),
-            listOf("저는", "사과를", "먹어요")
+            listOf("저는", "사과를", "먹어요"),
+            suggestionSpanish = "Como una manzana"
         )
     )
 }
@@ -187,6 +194,8 @@ fun LeccionesView(
 
     val question = questions[currentIndex]
     var characterPlaybackId by remember(questions, currentIndex) { mutableIntStateOf(0) }
+    var showSuggestionSpanish by remember(questions, currentIndex) { mutableStateOf(false) }
+
     val words = remember(questions, currentIndex) {
         question.words.mapIndexed { index, text -> LessonWord(index, text) }
     }
@@ -294,6 +303,8 @@ fun LeccionesView(
                     bottomEnd = 27.dp,
                     bottomStart = 0.dp
                 )
+
+                // Globo de texto principal
                 Box(
                     Modifier.offset(x = w * 0.36f, y = h * 0.17f)
                         .width(w * 0.56f)
@@ -305,12 +316,31 @@ fun LeccionesView(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        question.question,
+                        text = if (showSuggestionSpanish && !question.suggestionSpanish.isNullOrEmpty()) {
+                            question.suggestionSpanish
+                        } else {
+                            question.question
+                        },
                         color = Ink,
                         fontSize = 16.sp,
                         textAlign = TextAlign.Center
                     )
                 }
+
+                // Botón glass de Exclamación (!) a la izquierda superior del contenedor
+                Box(Modifier.offset(x = w * 0.325f, y = h * 0.152f)) {
+                    GlassTooltipButton(
+                        symbol = "!",
+                        description = "Ver sugerencia en español",
+                        width = 34.dp,
+                        height = 34.dp,
+                        onPressStateChange = { isPressed ->
+                            showSuggestionSpanish = isPressed
+                        }
+                    )
+                }
+
+                // Botón de audio a la derecha del contenedor
                 Box(Modifier.offset(x = w * 0.85f, y = h * 0.158f)) {
                     GlassImageButton(
                         drawable = Res.drawable.soundicon,
@@ -514,7 +544,6 @@ private fun LessonResultModal(
             .zIndex(30f),
         contentAlignment = Alignment.Center
     ) {
-        // Intercepta los toques fuera del modal sin dibujar un fondo.
         Box(Modifier.matchParentSize().pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
@@ -777,6 +806,40 @@ private fun GlassTextButton(
         contentAlignment = Alignment.Center
     ) {
         Text(symbol, color = Ink, fontSize = if (symbol == "×") 24.sp else 16.sp)
+    }
+}
+
+@Composable
+private fun GlassTooltipButton(
+    symbol: String,
+    description: String,
+    width: Dp,
+    height: Dp,
+    onPressStateChange: (Boolean) -> Unit
+) {
+    Box(
+        Modifier.size(width, height)
+            .clip(CircleShape)
+            .background(SpeechGlass)
+            .border(1.dp, Rim, CircleShape)
+            .semantics { contentDescription = description }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        onPressStateChange(true)
+                        tryAwaitRelease()
+                        onPressStateChange(false)
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = symbol,
+            color = Color(0xFF4A90E2),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
