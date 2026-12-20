@@ -3,6 +3,7 @@ package com.hector.koes.View.Leccion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -20,10 +21,15 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,37 +54,82 @@ import com.hector.koes.resources.water_texture
 import com.hector.koes.ui.theme.GlassBackground
 import com.hector.koes.ui.theme.GlassBorderColorEnd
 import com.hector.koes.ui.theme.GlassBorderColorStart
+import com.hector.koes.database.KoEsDatabase
+import com.hector.koes.database.createDriver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.compose.resources.imageResource
 
-private data class PlantaLeccionData(
-    val title: String,
-    val alignment: Alignment.Horizontal
+internal data class PlantaLeccionData(
+    val lessonNumber: Long,
+    val topic: String
 )
 
-private val leccionesPath = listOf(
-    PlantaLeccionData("Lección 1", Alignment.Start),
-    PlantaLeccionData("Lección 1", Alignment.CenterHorizontally),
-    PlantaLeccionData("Lección 1", Alignment.End),
-    PlantaLeccionData("Lección 1", Alignment.CenterHorizontally),
-    PlantaLeccionData("Lección 1", Alignment.Start),
-    PlantaLeccionData("Lección 1", Alignment.CenterHorizontally),
-    PlantaLeccionData("Lección 1", Alignment.End),
-    PlantaLeccionData("Lección 1", Alignment.CenterHorizontally),
-    PlantaLeccionData("Lección 1", Alignment.Start)
+private val leccionesAlignments = listOf(
+    Alignment.Start,
+    Alignment.CenterHorizontally,
+    Alignment.End,
+    Alignment.CenterHorizontally
 )
+
+// Reutiliza el mismo nombre de archivo SQLite y el driver existente de KoEs.
+internal object LeccionesDataSource {
+    private val database by lazy { KoEsDatabase(createDriver()) }
+    private val queries get() = database.lessonsQueries
+
+    fun getTopics(): List<PlantaLeccionData> =
+        queries.getLessonTopics().executeAsList().map { row ->
+            PlantaLeccionData(row.lessonNumber, row.topic)
+        }
+
+    fun getQuestions(lessonNumber: Long): List<LessonQuestion> =
+        queries.getQuestionsByLessonNumber(lessonNumber).executeAsList().map { row ->
+            LessonQuestion(
+                id = row.id.toInt(),
+                question = row.question,
+                instruction = row.instruction,
+                words = Json.decodeFromString<List<String>>(row.words),
+                correctAnswer = Json.decodeFromString<List<String>>(row.correctAnswer),
+                suggestionSpanish = row.suggestionSpanish
+            )
+        }
+}
 
 @Composable
 fun LeccionHome(
     onNavigate: (String) -> Unit = {},
-    showNavbar: Boolean = true
+    showNavbar: Boolean = true,
+    onLessonSelected: (Long) -> Unit = { onNavigate("leccionesView") }
 ) {
     val navbarScrollState = rememberNavbarScrollState(
         collapseDistance = 100.dp
     )
     val hazeState = rememberHazeState()
     var isHolding by remember { mutableStateOf(false) }
+    var leccionesPath by remember { mutableStateOf<List<PlantaLeccionData>>(emptyList()) }
+    var selectedLesson by remember { mutableStateOf<PlantaLeccionData?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        try {
+            leccionesPath = LeccionesDataSource.getTopics()
+            selectedLesson = leccionesPath.firstOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            loadError = true
+            println("Error cargando lecciones: ${e.message}")
+        } finally {
+            loading = false
+        }
+    }
 
     WaterScreen(
         modifier = Modifier
@@ -86,6 +137,7 @@ fun LeccionHome(
             .nestedScroll(navbarScrollState.connection)
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(hazeState),
@@ -131,6 +183,7 @@ fun LeccionHome(
                                 ),
                                 shape = RoundedCornerShape(10.dp)
                             )
+                            .clickable(enabled = leccionesPath.isNotEmpty()) { expanded = true }
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
@@ -140,7 +193,11 @@ fun LeccionHome(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Vocabulario básico - Lección 1",
+                                text = selectedLesson?.let { "${it.topic} - Lección ${it.lessonNumber}" }
+                                    ?: if (loading) "Cargando lecciones..." else "Sin lecciones",
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onBackground
@@ -150,6 +207,21 @@ fun LeccionHome(
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
+                        }
+                        DropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false }
+                        ) {
+                            leccionesPath.forEachIndexed { index, lesson ->
+                                DropdownMenuItem(
+                                    text = { Text("${lesson.topic} - Lección ${lesson.lessonNumber}") },
+                                    onClick = {
+                                        selectedLesson = lesson
+                                        expanded = false
+                                        scope.launch { listState.animateScrollToItem(index + 1) }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -161,13 +233,24 @@ fun LeccionHome(
             items(leccionesPath.size) { index ->
                 val node = leccionesPath[index]
                 PlantaNodoItem(
-                    title = node.title,
-                    alignment = node.alignment,
+                    title = "Lección ${node.lessonNumber}",
+                    alignment = leccionesAlignments[index % leccionesAlignments.size],
                     onClick = {
-                        onNavigate("leccionesView")
+                        selectedLesson = node
+                        onLessonSelected(node.lessonNumber)
                     }
                 )
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+
+            if (!loading && leccionesPath.isEmpty()) {
+                item {
+                    Text(
+                        text = if (loadError) "No se pudieron cargar las lecciones."
+                        else "No hay lecciones disponibles.",
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
             }
 
             item {
@@ -256,3 +339,4 @@ fun WaterScreen(
 fun LeccionHomePreview() {
     LeccionHome(showNavbar = true)
 }
+

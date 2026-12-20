@@ -1,0 +1,841 @@
+-- KoEs - Ejercicios de conversación inicial en coreano
+-- 10 lecciones de 6 ejercicios cada una
+-- words y correctAnswer son arreglos JSON serializados como TEXT
+-- Los datos personales de los ejemplos son ficticios
+
+CREATE TABLE LessonQuestionEntity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic TEXT NOT NULL,
+    lessonNumber INTEGER NOT NULL,
+    questionOrder INTEGER NOT NULL,
+    question TEXT NOT NULL,
+    suggestionSpanish TEXT NOT NULL,
+    instruction TEXT NOT NULL,
+    words TEXT NOT NULL,
+    correctAnswer TEXT NOT NULL,
+    UNIQUE(topic, lessonNumber, questionOrder)
+);
+
+getLessonTopics:
+SELECT DISTINCT topic, lessonNumber
+FROM LessonQuestionEntity
+ORDER BY lessonNumber;
+
+getLessonsByTopic:
+SELECT *
+FROM LessonQuestionEntity
+WHERE topic = :topic
+ORDER BY lessonNumber, questionOrder;
+
+getQuestionsByLesson:
+SELECT *
+FROM LessonQuestionEntity
+WHERE topic = :topic
+AND lessonNumber = :lessonNumber
+ORDER BY questionOrder;
+
+getQuestionsByLessonNumber:
+SELECT *
+FROM LessonQuestionEntity
+WHERE lessonNumber = :lessonNumber
+ORDER BY questionOrder;
+
+-- Lección 1: Saludos y cortesía
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Saludos y cortesía',
+    1,
+    1,
+    '안녕하세요',
+    'Hola',
+    'Ordena las palabras para responder en coreano',
+    '["안녕하세요","종이","사람","열쇠","안녕히","벽","구름","아침","시계"]',
+    '["안녕하세요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Saludos y cortesía',
+    1,
+    2,
+    '어떻게 지내요',
+    'Cómo estás',
+    'Ordena las palabras para responder en coreano',
+    '["바위","가방","잘","학교에","친구를","지우개","책을","달력","지내요"]',
+    '["잘","지내요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Saludos y cortesía',
+    1,
+    3,
+    '만나서 반가워요',
+    'Encantado de conocerte',
+    'Ordena las palabras para responder en coreano',
+    '["구름","책을","만나서","저도","우산","공책","반가워요","벽","오늘은"]',
+    '["저도","반가워요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Saludos y cortesía',
+    1,
+    4,
+    '오늘 기분이 어때요',
+    'Cómo te sientes hoy',
+    'Ordena las palabras para responder en coreano',
+    '["연필","벽","좋아요","기분이","물을","시간을","우산","기차","학교에"]',
+    '["기분이","좋아요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Saludos y cortesía',
+    1,
+    5,
+    '감사합니다',
+    'Muchas gracias',
+    'Ordena las palabras para responder en coreano',
+    '["의자","학교에서","종이","시계","감사","별말씀을요","친구와","열쇠","벽"]',
+    '["별말씀을요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Saludos y cortesía',
+    1,
+    6,
+    '죄송해요',
+    'Lo siento',
+    'Ordena las palabras para responder en coreano',
+    '["거울","저는","책상","연필","책을","창문","괜찮아요","내일","열쇠"]',
+    '["괜찮아요"]'
+);
+
+-- Lección 2: Presentación y nombre
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Presentación y nombre',
+    2,
+    1,
+    '이름이 뭐예요',
+    'Cuál es tu nombre',
+    'Ordena las palabras para responder en coreano',
+    '["신발","열쇠","다니엘이에요","이름은","의자","나이는","이름을","제","학교에"]',
+    '["제","이름은","다니엘이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Presentación y nombre',
+    2,
+    2,
+    '성이 뭐예요',
+    'Cuál es tu apellido',
+    'Ordena las palabras para responder en coreano',
+    '["제","창문","우산","성은","성을","친구와","책상","오늘","가르시아예요"]',
+    '["제","성은","가르시아예요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Presentación y nombre',
+    2,
+    3,
+    '뭐라고 부르면 돼요',
+    'Cómo puedo llamarte',
+    'Ordena las palabras para responder en coreano',
+    '["종이","나무","다니엘이라고","이름을","불러","주세요","읽고","어디에","달력"]',
+    '["다니엘이라고","불러","주세요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Presentación y nombre',
+    2,
+    4,
+    '학생이에요',
+    'Eres estudiante',
+    'Ordena las palabras para responder en coreano',
+    '["거울","학생이에요","구름","네","학생을","학교에서","제","열쇠","저는"]',
+    '["네","저는","학생이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Presentación y nombre',
+    2,
+    5,
+    '여기 처음 왔어요',
+    'Es la primera vez que vienes aquí',
+    'Ordena las palabras para responder en coreano',
+    '["컵","네","구름","지우개","왔어요","친구와","처음","어제는","처음을"]',
+    '["네","처음","왔어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Presentación y nombre',
+    2,
+    6,
+    '자기소개를 해 주세요',
+    'Preséntate por favor',
+    'Ordena las palabras para responder en coreano',
+    '["여기에","만나서","다니엘이에요","공책","이름을","저는","반가워요","책을","지도"]',
+    '["저는","다니엘이에요","만나서","반가워요"]'
+);
+
+-- Lección 3: Edad y cumpleaños
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Edad y cumpleaños',
+    3,
+    1,
+    '몇 살이에요',
+    'Cuántos años tienes',
+    'Ordena las palabras para responder en coreano',
+    '["달력","살이에요","명을","스물두","지도","가방","나이를","월에","우산"]',
+    '["스물두","살이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Edad y cumpleaños',
+    3,
+    2,
+    '몇 년생이에요',
+    'En qué año naciste',
+    'Ordena las palabras para responder en coreano',
+    '["살을","월에","달력","지도","해마다","종이","2004년생이에요","나무","공책"]',
+    '["2004년생이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Edad y cumpleaños',
+    3,
+    3,
+    '생일이 언제예요',
+    'Cuándo es tu cumpleaños',
+    'Ordena las palabras para responder en coreano',
+    '["컵","시부터","지도","벽","5월","요일에","11일이에요","나이를","종이"]',
+    '["5월","11일이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Edad y cumpleaños',
+    3,
+    4,
+    '저도 스물두 살이에요',
+    'Yo también tengo veintidós años',
+    'Ordena las palabras para responder en coreano',
+    '["컵","달력","우리","구름","나무","학교에","동갑이네요","친구를","나이를"]',
+    '["우리","동갑이네요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Edad y cumpleaños',
+    3,
+    5,
+    '여동생은 몇 살이에요',
+    'Cuántos años tiene tu hermana menor',
+    'Ordena las palabras para responder en coreano',
+    '["살이에요","열쇠","오늘은","가방","나무","명에서","나이를","책상","열아홉"]',
+    '["열아홉","살이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Edad y cumpleaños',
+    3,
+    6,
+    '생일 축하해요',
+    'Feliz cumpleaños',
+    'Ordena las palabras para responder en coreano',
+    '["신발","거울","정말","지도","학교에","축하를","고마워요","컵","생일이"]',
+    '["정말","고마워요"]'
+);
+
+-- Lección 4: País y lenguas
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'País y lenguas',
+    4,
+    1,
+    '어느 나라에서 왔어요',
+    'De qué país vienes',
+    'Ordena las palabras para responder en coreano',
+    '["지우개","학교에","바위","나라를","어제는","멕시코에서","왔어요","그림","기차"]',
+    '["멕시코에서","왔어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'País y lenguas',
+    4,
+    2,
+    '어디에 살아요',
+    'Dónde vives',
+    'Ordena las palabras para responder en coreano',
+    '["지우개","달력","나라에서","연필","의자","도시를","살아요","친구와","푸에블라에"]',
+    '["푸에블라에","살아요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'País y lenguas',
+    4,
+    3,
+    '멕시코 사람이에요',
+    'Eres de México',
+    'Ordena las palabras para responder en coreano',
+    '["네","구름","사람을","의자","한국을","사람이에요","책상","멕시코","나라에"]',
+    '["네","멕시코","사람이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'País y lenguas',
+    4,
+    4,
+    '무슨 언어를 사용해요',
+    'Qué idioma usas',
+    'Ordena las palabras para responder en coreano',
+    '["스페인어를","친구와","학교로","사용해요","지우개","달력","언어에","신발","가방"]',
+    '["스페인어를","사용해요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'País y lenguas',
+    4,
+    5,
+    '한국어를 할 수 있어요',
+    'Puedes hablar coreano',
+    'Ordena las palabras para responder en coreano',
+    '["수","할","언어가","연필","있어요","친구를","창문","시간을","조금"]',
+    '["조금","할","수","있어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'País y lenguas',
+    4,
+    6,
+    '한국에는 처음 왔어요',
+    'Es la primera vez que vienes a Corea',
+    'Ordena las palabras para responder en coreano',
+    '["공항에","네","한국을","처음이에요","구름","이번이","책상","번을","종이"]',
+    '["네","이번이","처음이에요"]'
+);
+
+-- Lección 5: Estudios y ocupación
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Estudios y ocupación',
+    5,
+    1,
+    '무슨 일을 해요',
+    'A qué te dedicas',
+    'Ordena las palabras para responder en coreano',
+    '["저는","거울","시계","대학생이에요","일을","내일","공책","열쇠","친구를"]',
+    '["저는","대학생이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Estudios y ocupación',
+    5,
+    2,
+    '어디에서 공부해요',
+    'Dónde estudias',
+    'Ordena las palabras para responder en coreano',
+    '["책상","공부해요","학교를","대학교에서","지도","바위","책상에","신발","공부를"]',
+    '["대학교에서","공부해요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Estudios y ocupación',
+    5,
+    3,
+    '전공이 뭐예요',
+    'Cuál es tu carrera',
+    'Ordena las palabras para responder en coreano',
+    '["가방","학교에서","연필","지도","전공해요","거울","전공에","컴퓨터공학을","책을"]',
+    '["컴퓨터공학을","전공해요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Estudios y ocupación',
+    5,
+    4,
+    '왜 한국어를 배워요',
+    'Por qué aprendes coreano',
+    'Ordena las palabras para responder en coreano',
+    '["학교를","한국어가","친구와","재미있어서","바위","구름","그림","한국어에","배워요"]',
+    '["한국어가","재미있어서","배워요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Estudios y ocupación',
+    5,
+    5,
+    '오늘 수업이 있어요',
+    'Tienes clase hoy',
+    'Ordena las palabras para responder en coreano',
+    '["학교를","오후에","지우개","수업을","네","수업이","나무","있어요","시간을"]',
+    '["네","오후에","수업이","있어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Estudios y ocupación',
+    5,
+    6,
+    '학교에 어떻게 가요',
+    'Cómo vas a la escuela',
+    'Ordena las palabras para responder en coreano',
+    '["타고","친구를","컵","우산","학교를","버스가","나무","버스를","가요"]',
+    '["버스를","타고","가요"]'
+);
+
+-- Lección 6: Familia y amistades
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Familia y amistades',
+    6,
+    1,
+    '가족이 몇 명이에요',
+    'Cuántas personas hay en tu familia',
+    'Ordena las palabras para responder en coreano',
+    '["열쇠","종이","살을","가족을","학교에서","네","연필","명이에요","시계"]',
+    '["네","명이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Familia y amistades',
+    6,
+    2,
+    '형제가 있어요',
+    'Tienes hermanos',
+    'Ordena las palabras para responder en coreano',
+    '["동생을","네","한","가방","여동생이","명","있어요","학교에","살이에요"]',
+    '["네","여동생이","한","명","있어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Familia y amistades',
+    6,
+    3,
+    '누구와 같이 살아요',
+    'Con quién vives',
+    'Ordena las palabras para responder en coreano',
+    '["부모님을","가족이","열쇠","학교를","지우개","같이","가방","부모님과","살아요"]',
+    '["부모님과","같이","살아요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Familia y amistades',
+    6,
+    4,
+    '어머니는 무슨 일을 해요',
+    'A qué se dedica tu madre',
+    'Ordena las palabras para responder en coreano',
+    '["학교에","우산","기차","그림","시계","어머니를","선생님이에요","공부를","어머니는"]',
+    '["어머니는","선생님이에요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Familia y amistades',
+    6,
+    5,
+    '친구 이름이 뭐예요',
+    'Cómo se llama tu amigo',
+    'Ordena las palabras para responder en coreano',
+    '["친구와","창문","루이스예요","컵","바위","학교에서","이름은","이름을","친구"]',
+    '["친구","이름은","루이스예요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Familia y amistades',
+    6,
+    6,
+    '친구를 자주 만나요',
+    'Ves a tus amigos con frecuencia',
+    'Ordena las palabras para responder en coreano',
+    '["만나요","주말마다","네","시간에","벽","그림","구름","주말을","친구가"]',
+    '["네","주말마다","만나요"]'
+);
+
+-- Lección 7: Gustos y pasatiempos
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Gustos y pasatiempos',
+    7,
+    1,
+    '취미가 뭐예요',
+    'Cuál es tu pasatiempo',
+    'Ordena las palabras para responder en coreano',
+    '["취미를","연필","아침은","음악을","거예요","책상","구름","듣는","시간에"]',
+    '["음악을","듣는","거예요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Gustos y pasatiempos',
+    7,
+    2,
+    '어떤 음악을 좋아해요',
+    'Qué tipo de música te gusta',
+    'Ordena las palabras para responder en coreano',
+    '["구름","케이팝을","신발","열쇠","노래에","좋아해요","어제","나무","음악이"]',
+    '["케이팝을","좋아해요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Gustos y pasatiempos',
+    7,
+    3,
+    '운동을 해요',
+    'Haces deporte',
+    'Ordena las palabras para responder en coreano',
+    '["운동이","네","책상","가끔","시간을","가방","오늘은","창문","달려요"]',
+    '["네","가끔","달려요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Gustos y pasatiempos',
+    7,
+    4,
+    '영화 보는 것을 좋아해요',
+    'Te gusta ver películas',
+    'Ordena las palabras para responder en coreano',
+    '["네","영화가","좋아해요","영화","지도","학교에","것을","보는","시간을"]',
+    '["네","영화","보는","것을","좋아해요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Gustos y pasatiempos',
+    7,
+    5,
+    '주말에 뭐 해요',
+    'Qué haces los fines de semana',
+    'Ordena las palabras para responder en coreano',
+    '["주말을","친구를","나무","가방","게임이","해요","친구들과","게임을","벽"]',
+    '["친구들과","게임을","해요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Gustos y pasatiempos',
+    7,
+    6,
+    '무슨 색을 좋아해요',
+    'Qué color te gusta',
+    'Ordena las palabras para responder en coreano',
+    '["바위","지도","색이","파란색을","옷을","종이","가방","좋아해요","시간에"]',
+    '["파란색을","좋아해요"]'
+);
+
+-- Lección 8: Rutina diaria
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Rutina diaria',
+    8,
+    1,
+    '몇 시에 일어나요',
+    'A qué hora te levantas',
+    'Ordena las palabras para responder en coreano',
+    '["구름","시간을","일어나요","친구와","일곱","아침","시에","아침이","의자"]',
+    '["아침","일곱","시에","일어나요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Rutina diaria',
+    8,
+    2,
+    '아침에 뭐 해요',
+    'Qué haces por la mañana',
+    'Ordena las palabras para responder en coreano',
+    '["지우개","음식을","아침을","컵","친구와","시계","세수하고","아침에","먹어요"]',
+    '["세수하고","아침을","먹어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Rutina diaria',
+    8,
+    3,
+    '지금 뭐 해요',
+    'Qué estás haciendo ahora',
+    'Ordena las palabras para responder en coreano',
+    '["책에서","연필","있어요","지우개","한국어를","한국어가","책상","공부하고","시간을"]',
+    '["한국어를","공부하고","있어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Rutina diaria',
+    8,
+    4,
+    '점심은 언제 먹어요',
+    'Cuándo comes al mediodía',
+    'Ordena las palabras para responder en coreano',
+    '["열두","달력","월에","지도","점심이","먹어요","우산","시에","음식을"]',
+    '["열두","시에","먹어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Rutina diaria',
+    8,
+    5,
+    '저녁에는 뭐 해요',
+    'Qué haces por la noche',
+    'Ordena las palabras para responder en coreano',
+    '["기차","하고","쉬어요","숙제가","숙제를","열쇠","연필","저녁을","학교에"]',
+    '["숙제를","하고","쉬어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Rutina diaria',
+    8,
+    6,
+    '몇 시에 자요',
+    'A qué hora duermes',
+    'Ordena las palabras para responder en coreano',
+    '["시에","시간에","자요","열한","시계","밤을","오늘은","밤","공책"]',
+    '["밤","열한","시에","자요"]'
+);
+
+-- Lección 9: Comida y bebida
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Comida y bebida',
+    9,
+    1,
+    '무슨 음식을 좋아해요',
+    'Qué comida te gusta',
+    'Ordena las palabras para responder en coreano',
+    '["김치볶음밥을","창문","식당에","음식이","좋아해요","종이","시간을","가방","공책"]',
+    '["김치볶음밥을","좋아해요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Comida y bebida',
+    9,
+    2,
+    '매운 음식도 먹을 수 있어요',
+    'También puedes comer comida picante',
+    'Ordena las palabras para responder en coreano',
+    '["음식에","먹을","물을","열쇠","수","조금","친구와","네","있어요"]',
+    '["네","조금","먹을","수","있어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Comida y bebida',
+    9,
+    3,
+    '뭐 마실래요',
+    'Qué quieres beber',
+    'Ordena las palabras para responder en coreano',
+    '["주세요","물","기차","잔을","한","학교에","음식이","의자","잔"]',
+    '["물","한","잔","주세요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Comida y bebida',
+    9,
+    4,
+    '배고파요',
+    'Tienes hambre',
+    'Ordena las palabras para responder en coreano',
+    '["내일은","조금","우산","배고파요","밥이","음식을","가방","네","책상"]',
+    '["네","조금","배고파요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Comida y bebida',
+    9,
+    5,
+    '음식이 맛있어요',
+    'Está rica la comida',
+    'Ordena las palabras para responder en coreano',
+    '["우산","종이","나무","친구를","맛있어요","정말","음식을","식당에","네"]',
+    '["네","정말","맛있어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Comida y bebida',
+    9,
+    6,
+    '더 드실래요',
+    'Quieres comer un poco más',
+    'Ordena las palabras para responder en coreano',
+    '["바위","괜찮아요","아니요","학교에서","거울","시간을","컵","시계","음식이"]',
+    '["아니요","괜찮아요"]'
+);
+
+-- Lección 10: Planes y despedidas
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Planes y despedidas',
+    10,
+    1,
+    '내일 시간 있어요',
+    'Tienes tiempo mañana',
+    'Ordena las palabras para responder en coreano',
+    '["시간","있어요","친구를","시간에","구름","의자","내일을","지우개","네"]',
+    '["네","시간","있어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Planes y despedidas',
+    10,
+    2,
+    '같이 커피 마실래요',
+    'Quieres tomar un café conmigo',
+    'Ordena las palabras para responder en coreano',
+    '["의자","종이","마셔요","바위","같이","커피가","학교에","시간을","좋아요"]',
+    '["좋아요","같이","마셔요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Planes y despedidas',
+    10,
+    3,
+    '몇 시에 만날까요',
+    'A qué hora nos encontramos',
+    'Ordena las palabras para responder en coreano',
+    '["친구가","만나요","오후를","연필","세","시간이","시에","우산","오후"]',
+    '["오후","세","시에","만나요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Planes y despedidas',
+    10,
+    4,
+    '어디에서 만날까요',
+    'Dónde nos encontramos',
+    'Ordena las palabras para responder en coreano',
+    '["기차","지도","카페에서","시간에","거울","열쇠","카페를","친구를","만나요"]',
+    '["카페에서","만나요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Planes y despedidas',
+    10,
+    5,
+    '오늘 만나서 즐거웠어요',
+    'Fue un placer verte hoy',
+    'Ordena las palabras para responder en coreano',
+    '["친구와","학교에서","그림","신발","나무","오늘을","즐거웠어요","시계","저도"]',
+    '["저도","즐거웠어요"]'
+);
+
+INSERT INTO LessonQuestionEntity (
+    topic, lessonNumber, questionOrder, question, suggestionSpanish, instruction, words, correctAnswer
+) VALUES (
+    'Planes y despedidas',
+    10,
+    6,
+    '안녕히 가세요',
+    'Adiós a quien se va',
+    'Ordena las palabras para responder en coreano',
+    '["바위","계세요","친구와","의자","나무","안녕히","학교에","연필","안녕을"]',
+    '["안녕히","계세요"]'
+);

@@ -817,18 +817,28 @@ private fun GlassTooltipButton(
     height: Dp,
     onPressStateChange: (Boolean) -> Unit
 ) {
+    val latestOnPressStateChange by rememberUpdatedState(
+        onPressStateChange
+    )
+
     Box(
         Modifier.size(width, height)
             .clip(CircleShape)
             .background(SpeechGlass)
             .border(1.dp, Rim, CircleShape)
-            .semantics { contentDescription = description }
+            .semantics {
+                contentDescription = description
+            }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
-                        onPressStateChange(true)
-                        tryAwaitRelease()
-                        onPressStateChange(false)
+                        latestOnPressStateChange(true)
+
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            latestOnPressStateChange(false)
+                        }
                     }
                 )
             },
