@@ -1,5 +1,7 @@
 package com.hector.koes.View.Leccion
 
+import com.hector.koes.speech.rememberLessonSpeech
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -172,7 +174,7 @@ fun LeccionesView(
     modifier: Modifier = Modifier,
     questions: List<LessonQuestion> = LessonMockData.questions,
     onClose: () -> Unit = {},
-    onSpeak: (String) -> Unit = {},
+    onSpeak: ((String) -> Unit)? = null,
     onCompleted: () -> Unit = {},
     speechIsPlaying: Boolean? = null,
     characterContent: (@Composable () -> Unit)? = null,
@@ -193,6 +195,7 @@ fun LeccionesView(
     var activeModal by remember(questions) { mutableStateOf(LessonModalType.NONE) }
 
     val question = questions[currentIndex]
+    val speech = rememberLessonSpeech()
     var characterPlaybackId by remember(questions, currentIndex) { mutableIntStateOf(0) }
     var showSuggestionSpanish by remember(questions, currentIndex) { mutableStateOf(false) }
 
@@ -291,7 +294,7 @@ fun LeccionesView(
                     } else {
                         LessonCharacterAnimation(
                             playbackId = characterPlaybackId,
-                            speechIsPlaying = speechIsPlaying,
+                            speechIsPlaying = if (onSpeak == null) speech.isPlaying else speechIsPlaying,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -349,7 +352,7 @@ fun LeccionesView(
                         height = 35.dp
                     ) {
                         characterPlaybackId++
-                        onSpeak(question.correctAnswer.joinToString(" "))
+                        onSpeak?.invoke(question.question) ?: speech.speak(question.question)
                     }
                 }
 
@@ -817,28 +820,18 @@ private fun GlassTooltipButton(
     height: Dp,
     onPressStateChange: (Boolean) -> Unit
 ) {
-    val latestOnPressStateChange by rememberUpdatedState(
-        onPressStateChange
-    )
-
+    val latestOnPressStateChange by rememberUpdatedState(onPressStateChange)
     Box(
         Modifier.size(width, height)
             .clip(CircleShape)
             .background(SpeechGlass)
             .border(1.dp, Rim, CircleShape)
-            .semantics {
-                contentDescription = description
-            }
+            .semantics { contentDescription = description }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
                         latestOnPressStateChange(true)
-
-                        try {
-                            tryAwaitRelease()
-                        } finally {
-                            latestOnPressStateChange(false)
-                        }
+                        try { tryAwaitRelease() } finally { latestOnPressStateChange(false) }
                     }
                 )
             },
