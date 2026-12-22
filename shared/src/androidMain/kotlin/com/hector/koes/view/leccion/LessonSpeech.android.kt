@@ -57,7 +57,7 @@ private class AndroidLessonSpeech(private val context: Context) : LessonSpeech {
     private var initializing = false
     private var closed = false
     private var currentId: String? = null
-    private var pending: String? = null
+    private var pending: Pair<String, Float>? = null
     var message by mutableStateOf<String?>(null)
     override var isPlaying by mutableStateOf(false)
         private set
@@ -81,7 +81,7 @@ private class AndroidLessonSpeech(private val context: Context) : LessonSpeech {
                         })
                         val text = pending
                         pending = null
-                        if (text != null) speak(text)
+                        if (text != null) speak(text.first, text.second)
                     } else if (pending != null) {
                         pending = null
                         message = "No se pudo iniciar el motor de voz. Revisa o instala un motor compatible con coreano."
@@ -104,10 +104,10 @@ private class AndroidLessonSpeech(private val context: Context) : LessonSpeech {
         }
     }
 
-    override fun speak(text: String) {
+    override fun speak(text: String, rate: Float) {
         if (closed || text.isBlank()) return
         if (!initialized) {
-            pending = text
+            pending = text to rate
             initialize()
             return
         }
@@ -124,6 +124,10 @@ private class AndroidLessonSpeech(private val context: Context) : LessonSpeech {
                     !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
         } }.getOrNull()
         if (localVoice != null) tts.voice = localVoice
+        if (tts.setSpeechRate(rate.coerceIn(0.5f, 1.25f)) != TextToSpeech.SUCCESS) {
+            message = "El motor de voz no pudo ajustar la velocidad."
+            return
+        }
         val id = UUID.randomUUID().toString()
         currentId = id
         isPlaying = false
@@ -139,4 +143,9 @@ private class AndroidLessonSpeech(private val context: Context) : LessonSpeech {
         engine = null
         isPlaying = false
     }
+}
+
+@Composable
+internal actual fun SpeedBackHandler(onDismiss: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
 }

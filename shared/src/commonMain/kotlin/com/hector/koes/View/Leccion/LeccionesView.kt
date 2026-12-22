@@ -1,5 +1,6 @@
 package com.hector.koes.View.Leccion
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.hector.koes.speech.rememberLessonSpeech
 
 import androidx.compose.animation.animateColorAsState
@@ -196,6 +197,8 @@ fun LeccionesView(
 
     val question = questions[currentIndex]
     val speech = rememberLessonSpeech()
+    var speedIndex by rememberSaveable { mutableIntStateOf(2) }
+    var showSpeed by remember(questions, currentIndex) { mutableStateOf(false) }
     var characterPlaybackId by remember(questions, currentIndex) { mutableIntStateOf(0) }
     var showSuggestionSpanish by remember(questions, currentIndex) { mutableStateOf(false) }
 
@@ -349,10 +352,13 @@ fun LeccionesView(
                         drawable = Res.drawable.soundicon,
                         description = "Pronunciar en coreano",
                         width = 36.dp,
-                        height = 35.dp
+                        height = 35.dp,
+                        onLongClick = {
+                            if (validation == Validation.IDLE && dragging == null) showSpeed = true
+                        }
                     ) {
                         characterPlaybackId++
-                        onSpeak?.invoke(question.question) ?: speech.speak(question.question)
+                        onSpeak?.invoke(question.question) ?: speech.speak(question.question, lessonRates[speedIndex])
                     }
                 }
 
@@ -457,6 +463,9 @@ fun LeccionesView(
                 )
             }
 
+        }
+        if (showSpeed && activeModal == LessonModalType.NONE) {
+            SpeechSpeedModal(hazeState, speedIndex, { speedIndex = it }, { showSpeed = false })
         }
         if (activeModal != LessonModalType.NONE) {
             LessonResultModal(
@@ -852,6 +861,7 @@ private fun GlassImageButton(
     description: String,
     width: Dp,
     height: Dp,
+    onLongClick: () -> Unit,
     onClick: () -> Unit
 ) {
     Box(
@@ -860,7 +870,9 @@ private fun GlassImageButton(
             .background(SpeechGlass)
             .border(1.dp, Rim, CircleShape)
             .semantics { contentDescription = description }
-            .clickable(
+            .combinedClickable(
+                onLongClickLabel = "Ajustar velocidad de voz",
+                onLongClick = onLongClick,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
