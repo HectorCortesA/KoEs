@@ -3,7 +3,6 @@ package com.hector.koes.View.Leccion
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.hector.koes.speech.rememberLessonSpeech
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -363,20 +362,12 @@ fun LeccionesView(
                 }
 
                 val answerShape = RoundedCornerShape(28.dp)
-                val answerColor by animateColorAsState(
-                    targetValue = when (validation) {
-                        Validation.CORRECT -> Color(0xFF79BA91).copy(alpha = 0.3f)
-                        Validation.INCORRECT -> Color(0xFFD97878).copy(alpha = 0.3f)
-                        Validation.IDLE -> Glass
-                    },
-                    label = "answerColor"
-                )
                 BoxWithConstraints(
                     Modifier.offset(x = w * 0.053f, y = h * 0.318f)
                         .width(w * 0.89f)
                         .height(h * 0.247f)
                         .clip(answerShape)
-                        .background(answerColor)
+                        .background(Glass)
                         .border(1.dp, Rim, answerShape)
                         .onGloballyPositioned { answerBounds = it.boundsInRoot() }
                         .padding(horizontal = w * 0.05f)
@@ -410,9 +401,9 @@ fun LeccionesView(
                             }
                         }
                     }
-                    if (validation != Validation.IDLE && activeModal == LessonModalType.NONE) {
+                    if (validation == Validation.INCORRECT && activeModal == LessonModalType.NONE) {
                         Text(
-                            if (validation == Validation.CORRECT) "¡Correcto!" else "Inténtalo nuevamente",
+                            "Inténtalo nuevamente",
                             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
                             color = Ink,
                             fontSize = 12.sp
@@ -423,6 +414,7 @@ fun LeccionesView(
                 LessonWordBank(
                     modifier = Modifier.align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .height(h * 0.31f)
                         .onGloballyPositioned { bankBounds = it.boundsInRoot() },
                     words = words,
@@ -464,6 +456,17 @@ fun LeccionesView(
             }
 
         }
+
+        // Barra de navegación nativa inferior en color blanco (exclusivo de LeccionesView)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                .background(Color.White)
+                .zIndex(20f)
+        )
+
         if (showSpeed && activeModal == LessonModalType.NONE) {
             SpeechSpeedModal(hazeState, speedIndex, { speedIndex = it }, { showSpeed = false })
         }
