@@ -3,6 +3,11 @@ package com.hector.koes.View.Leccion
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.hector.koes.speech.rememberLessonSpeech
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,6 +25,8 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -62,6 +69,7 @@ import com.hector.koes.resources.frame_14
 import com.hector.koes.resources.frame_15
 import com.hector.koes.resources.frame_16
 import com.hector.koes.resources.soundicon
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -121,7 +129,7 @@ private data class DraggingWord(
     val size: IntSize
 )
 private enum class Validation { IDLE, CORRECT, INCORRECT }
-private enum class LessonModalType { NONE, EXCELLENT, ACHIEVED }
+private enum class LessonModalType { NONE, EXCELLENT, ACHIEVED, RETRY }
 
 object LessonMockData {
     val questions = listOf(
@@ -228,6 +236,16 @@ fun LeccionesView(
         }
     }
 
+    fun retryAfterIncorrect() {
+        if (activeModal != LessonModalType.RETRY) return
+        // Las palabras regresan al banco sin cambiar de pregunta ni progreso.
+        dragging = null
+        selected.clear()
+        showSuggestionSpanish = false
+        validation = Validation.IDLE
+        activeModal = LessonModalType.NONE
+    }
+
     fun finishLesson() {
         activeModal = LessonModalType.NONE
         finished = true
@@ -250,9 +268,9 @@ fun LeccionesView(
             }
         } else {
             validation = Validation.INCORRECT
-            delay(850)
-            validation = Validation.IDLE
-            selected.clear()
+            showSpeed = false
+            showSuggestionSpanish = false
+            activeModal = LessonModalType.RETRY
         }
     }
 
@@ -386,7 +404,9 @@ fun LeccionesView(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        selected.forEach { word ->
+                        // Durante el modal de error solo quedan visibles las líneas del contenedor.
+                        val visibleWords = if (activeModal == LessonModalType.RETRY) emptyList() else selected
+                        visibleWords.forEach { word ->
                             key(word.id) {
                                 WordCard(
                                     word.text,
@@ -400,14 +420,6 @@ fun LeccionesView(
                                 )
                             }
                         }
-                    }
-                    if (validation == Validation.INCORRECT && activeModal == LessonModalType.NONE) {
-                        Text(
-                            "Inténtalo nuevamente",
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
-                            color = Ink,
-                            fontSize = 12.sp
-                        )
                     }
                 }
 
@@ -470,8 +482,9 @@ fun LeccionesView(
         if (showSpeed && activeModal == LessonModalType.NONE) {
             SpeechSpeedModal(hazeState, speedIndex, { speedIndex = it }, { showSpeed = false })
         }
-        if (activeModal != LessonModalType.NONE) {
-            LessonResultModal(
+        when (activeModal) {
+            LessonModalType.RETRY -> LessonRetryModal(onDismiss = ::retryAfterIncorrect)
+            LessonModalType.EXCELLENT, LessonModalType.ACHIEVED -> LessonResultModal(
                 hazeState = hazeState,
                 type = activeModal,
                 frameDurationMillis = modalFrameDurationMillis,
@@ -479,10 +492,11 @@ fun LeccionesView(
                     when (activeModal) {
                         LessonModalType.EXCELLENT -> proceedAfterExcellent()
                         LessonModalType.ACHIEVED -> finishLesson()
-                        LessonModalType.NONE -> Unit
+                        LessonModalType.NONE, LessonModalType.RETRY -> Unit
                     }
                 }
             )
+            LessonModalType.NONE -> Unit
         }
     }
 }
@@ -545,6 +559,162 @@ private fun LessonCharacterAnimation(
         modifier = modifier,
         contentScale = ContentScale.Fit
     )
+}
+
+/**
+ * Modal de error sobre el contenedor de respuesta. No revela la solución.
+ * La capa ocupa la pantalla completa y recibe todos los toques de reintento.
+ */
+@Composable
+private fun LessonRetryModal(onDismiss: () -> Unit) {
+    // getUri() puede lanzar MissingResourceException antes de que Coil se inicie.
+    // Buscar ambas ubicaciones evita que la composición se cierre por un SVG ausente.
+    val svgUri = remember {
+        listOf("files/modal_retry.svg", "drawable/modal_retry.svg")
+            .firstNotNullOfOrNull { path ->
+                runCatching { Res.getUri(path) }.getOrNull()
+            }
+    }
+    val scale = remember { Animatable(0.10f) }
+    // Si no existe el SVG, mostramos inmediatamente el modal de texto de respaldo.
+    var imageReady by remember(svgUri) { mutableStateOf(svgUri == null) }
+    var imageFailed by remember(svgUri) { mutableStateOf(svgUri == null) }
+    var closing by remember { mutableStateOf(false) }
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    val requestClose: () -> Unit = { closing = true }
+    val readyOrClosing = imageReady || closing
+
+    LaunchedEffect(closing, readyOrClosing) {
+        if (closing) {
+            // Se encoge en el mismo punto; hasta entonces se bloquean los toques.
+            scale.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = 240,
+                    easing = FastOutLinearInEasing
+                )
+            )
+            latestOnDismiss()
+        } else if (imageReady) {
+            // Espera a que el SVG esté listo: 10 % a 100 %, con rebote suave.
+            scale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.72f,
+                    stiffness = Spring.StiffnessMediumLow,
+                    visibilityThreshold = 0.001f
+                )
+            )
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(30f)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = "Volver a intentar",
+                onClick = requestClose
+            )
+    ) {
+        val w = maxWidth
+        val h = maxHeight
+
+        // Mismas proporciones y posición que el contenedor de respuesta.
+        BoxWithConstraints(
+            modifier = Modifier
+                .offset(x = w * 0.053f, y = h * 0.318f)
+                .width(w * 0.89f)
+                .height(h * 0.247f)
+                .graphicsLayer {
+                    // El centro de la tarjeta no cambia; también se escala la X.
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    alpha = if (imageReady) (scale.value / 0.18f).coerceIn(0f, 1f) else 0f
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            val areaWidth = maxWidth
+            val areaHeight = maxHeight
+            val closeSize = (w * 0.09f).coerceIn(36.dp, 52.dp)
+
+            if (imageFailed) {
+                // Si el archivo no se empaquetó, evita un modal vacío.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.90f)
+                        .fillMaxHeight(0.82f)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color.White)
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Inténtalo de nuevo",
+                        color = Color(0xFFFF5353),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 28.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                AsyncImage(
+                    model = svgUri,
+                    contentDescription = "Inténtalo de nuevo",
+                    modifier = Modifier
+                        .fillMaxWidth(0.95f)
+                        .fillMaxHeight(0.98f),
+                    contentScale = ContentScale.Fit,
+                    onSuccess = { imageReady = true },
+                    onError = {
+                        imageFailed = true
+                        imageReady = true
+                    }
+                )
+            }
+
+            // X glass superpuesta sobre la parte superior derecha del letrero.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset(
+                        x = areaWidth * 0.91f - closeSize / 2,
+                        y = areaHeight * 0.30f - closeSize / 2
+                    )
+                    .size(closeSize)
+                    .clip(CircleShape)
+                    .background(Color(0xFFB2CBD9).copy(alpha = 0.65f))
+                    .border(1.dp, Rim, CircleShape)
+                    .semantics { contentDescription = "Cerrar y volver a intentar" }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = requestClose
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(Modifier.size(closeSize * 0.43f)) {
+                    val stroke = 2.dp.toPx()
+                    drawLine(
+                        color = Ink,
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = Ink,
+                        start = Offset(size.width, 0f),
+                        end = Offset(0f, size.height),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -621,7 +791,7 @@ private fun LessonResultModal(
                     LessonModalButton(text = "Finalizar", onClick = onButtonClick)
                 }
 
-                LessonModalType.NONE -> Unit
+                LessonModalType.NONE, LessonModalType.RETRY -> Unit
             }
         }
     }
@@ -896,3 +1066,4 @@ private fun GlassImageButton(
 fun LeccionesViewPreview() {
     LeccionesView()
 }
+
